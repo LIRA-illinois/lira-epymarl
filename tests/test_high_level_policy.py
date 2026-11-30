@@ -292,6 +292,50 @@ def test_mock_success_vs_cost_frontier_writes_single_ours_and_baseline_curves(
     ]
 
 
+def test_success_vs_cost_frontier_hides_policies_below_requested_success(
+    tmp_path,
+):
+    frontier = pd.DataFrame.from_records(
+        [
+            {
+                "pg": 0.1,
+                "ours_cost": 0.0,
+                "baseline_cost": 0.2,
+                "empirical_goal_probability": 0.15,
+                "task_greedy_cost": 0.4,
+                "task_greedy_success": 0.149,
+                "comms_greedy_cost": 0.3,
+                "comms_greedy_success": 0.15,
+            },
+            {
+                "pg": 0.5,
+                "ours_cost": 0.1,
+                "baseline_cost": 0.2,
+                "empirical_goal_probability": 0.54,
+                "task_greedy_cost": 0.4,
+                "task_greedy_success": 0.54,
+                "comms_greedy_cost": 0.3,
+                "comms_greedy_success": 0.55,
+            },
+        ]
+    )
+
+    plot_success_vs_cost_frontier(
+        frontier,
+        str(tmp_path),
+        seed=101,
+        epsilon_p=0.05,
+    )
+
+    saved = pd.read_csv(tmp_path / "success_vs_cost_seed_101.csv")
+    assert pd.isna(saved.loc[0, "task_greedy_cost"])
+    assert saved.loc[0, "ours_cost"] == 0.0
+    assert saved.loc[0, "comms_greedy_cost"] == 0.3
+    assert pd.isna(saved.loc[1, "ours_cost"])
+    assert pd.isna(saved.loc[1, "task_greedy_cost"])
+    assert saved.loc[1, "comms_greedy_cost"] == 0.3
+
+
 def test_training_evaluation_metrics_are_logged_per_context():
     simulation = object.__new__(Simulation)
     logged_stats = []

@@ -57,13 +57,16 @@ parameters:
   lr:
     values: [0.00005]
   t_max:
-    values: [5_000_000]
+    values: [600]
+    # values: [3_000_000]
   epsilon_anneal_time:
-    values: [2_000_000]
+    values: [1_500_000]
   test_nepisode:
-    values: [50]
+    values: [10]
+    # values: [50]
   test_interval:
-    values: [500_000]
+    values: [250]
+    # values: [500_000]
   save_model_interval:
     values: [500_000]
   n_test_replays_save:
@@ -90,13 +93,13 @@ parameters:
   env_args.n_agents_delay:
     values: [3]
   env_args.team_delay_prob:
-    values: [0.10]
+    values: [0.10, 0.15, 0.20, 0.25, 0.30]
   correlated_exploration:
     values: [True]
   correlated_exploration_prob:
     values: [0.5]
   env_args.max_episode_steps:
-    values: [15]
+    values: [30]
   env_args.terminate_on_task_completed:
     values: [True]
   env_args.goal_type:
@@ -108,7 +111,7 @@ parameters:
     values:
       - policy_scope: shared_across_contexts
         task_sequence: [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4]]
-        pg_values: [0.55, 0.65, 0.75, 0.85]
+        pg_values: [0.1, 0.25, 0.5, 0.75, 0.9]
         epsilon_est: 0.01
         beta: 0.95
         epsilon_p: 0.05

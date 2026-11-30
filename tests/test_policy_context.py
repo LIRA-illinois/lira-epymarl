@@ -4,6 +4,7 @@ from collections import defaultdict
 import numpy as np
 import pytest
 import torch as th
+import pandas as pd
 
 from src.components.episode_buffer import EpisodeBatch
 from src.components.action_selectors import EpsilonGreedyActionSelector
@@ -41,6 +42,55 @@ def test_epsilon_greedy_test_mode_preserves_training_epsilon():
         test_mode=True,
     )
     assert selector.epsilon == pytest.approx(training_epsilon)
+
+
+def test_main_logger_log_table_keeps_dataframe_rows(monkeypatch):
+    from src.utils import logging as logging_module
+
+    captured = {}
+
+    class _Table:
+        def __init__(self, columns, data):
+            captured["columns"] = columns
+            captured["data"] = data
+
+    monkeypatch.setattr(logging_module.wandb, "Table", _Table)
+
+    logger = MainLogger.__new__(MainLogger)
+    logger.step_metric = "t_env"
+    logger.log_suffix = ""
+    logger.use_wandb = True
+    logger.data_tables = {}
+    logger.wandb = SimpleNamespace(log=lambda payload: captured.update(payload))
+
+    value = pd.DataFrame(
+        [
+            {
+                "seed": 443808,
+                "pg": 0.55,
+                "status": "infeasible",
+                "ours_cost": np.nan,
+            },
+            {
+                "seed": 443808,
+                "pg": 0.65,
+                "status": "infeasible",
+                "ours_cost": np.nan,
+            },
+        ]
+    )
+    logger.log_table("high_level/pg_frontier/seed_443808", value, t=5000076)
+
+    assert captured["columns"] == [
+        "seed",
+        "pg",
+        "status",
+        "ours_cost",
+        "t_env",
+    ]
+    assert len(captured["data"]) == 2
+    assert all(row[-1] == 5000076 for row in captured["data"])
+    assert captured["high_level/pg_frontier/seed_443808"] is not None
 
 
 def test_epsilon_logging_rejects_reset_or_upward_jump():

@@ -255,25 +255,23 @@ class MainLogger:
 
     def log_table(self, key: str, value: pd.DataFrame, t: int) -> None:
         """Log accumulated evaluation statistics as a wandb table"""
+        if not isinstance(value, pd.DataFrame):
+            return
 
-        if isinstance(value, pd.DataFrame):
-            if not self.data_tables.get(key, False):
-                # make a new entry
-                self.data_tables[key] = wandb.Table(dataframe=value, log_mode="MUTABLE")
-            else:
-                # add rows to the existing table from the dataframe
-                for _, row in value.iterrows():
-                    self.data_tables[key].add_data(*row.tolist())
+        table_value = value.copy(deep=True)
+        if self.step_metric not in table_value.columns:
+            table_value[self.step_metric] = int(t)
+
+        columns = list(table_value.columns)
+        data_rows = []
+        for record in table_value.to_dict(orient="records"):
+            data_rows.append([record[column] for column in columns])
+
+        table = wandb.Table(columns=columns, data=data_rows)
+        self.data_tables[key] = table
 
         if self.use_wandb:
-            # tables handled similar to artifacts, but need to add a t_env column to the table first
-            table = self.data_tables[key]
-            if self.step_metric not in table.columns:
-                table.add_column(name=self.step_metric, data=[t] * len(table.data))
-
-            # data must only have 1 key for the table to be interpreted as a table on wandb
-            data = {f"{key}{self.log_suffix}": table}
-            self.wandb.log(data)
+            self.wandb.log({f"{key}{self.log_suffix}": table})
 
     def log_agent(self, save_path: str, t: int) -> None:
         """logs agent models to a wandb run as an artifact"""

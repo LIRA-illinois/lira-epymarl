@@ -540,6 +540,11 @@ def propagate_initial_state_distributions(
                     * capacity_probability
                     * mixed_success
                 )
+                state_flow_from_edge = (
+                    source_flow
+                    * task_probability
+                    * capacity_probability
+                )
                 destination = edge[1]
                 if destination in goals:
                     goal_probability += edge_success_flow
@@ -552,7 +557,10 @@ def propagate_initial_state_distributions(
                     )
 
                 expected_communication_cost += (
-                    source_flow * task_probability * capacity_probability * capacity
+                    source_flow
+                    * task_probability
+                    * capacity_probability
+                    * capacity
                 )
 
     for state, distributions_with_weights in incoming_terminal_distributions.items():
@@ -726,7 +734,6 @@ def greedy_project_baselines(
                     item[1],
                 ),
             )
-
             if policy_kind == "task_greedy":
                 chosen_capacity = max(capacities)
             else:

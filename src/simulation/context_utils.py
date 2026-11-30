@@ -1,3 +1,4 @@
+import ast
 from collections.abc import Mapping, Sequence
 from os import makedirs
 from os.path import join
@@ -124,47 +125,79 @@ def plot_context_evaluation(
     output_dir: str,
     info_str: str = "",
 ) -> list[str]:
-    """Plot evaluation metrics for each context and return the image paths."""
+    """Plot metrics by subtask panel and communication-level line."""
     df = data.copy()
     df["msg_budget_per_agent"] = pd.to_numeric(
         df["msg_budget_per_agent"], errors="coerce"
     )
     makedirs(output_dir, exist_ok=True)
-    df["context_label"] = [
-        evaluation_context_label(row) for row in df.to_dict(orient="records")
-    ]
+
+    if "hl_task" not in df:
+        df["hl_task"] = df.get("subtask_idx", "")
+    df["hl_task"] = df["hl_task"].apply(
+        lambda value: tuple(value) if isinstance(value, (list, tuple)) else value
+    )
+    subtasks = sorted(
+        df["hl_task"].dropna().unique(),
+        key=lambda value: str(value),
+    )
+    comms_levels = sorted(
+        df["msg_budget_per_agent"].dropna().unique(),
+        key=float,
+    )
+    if not subtasks:
+        subtasks = [("all",)]
 
     image_paths = []
     for metric in CONTEXT_EVALUATION_METRICS:
-        figure, axis = plt.subplots()
+        figure, axes = plt.subplots(
+            nrows=len(subtasks),
+            ncols=1,
+            figsize=(7.2, 3.2 * len(subtasks)),
+            squeeze=False,
+            sharex=True,
+        )
+        axes = axes[:, 0]
         legend_title = context_sample_count_label(df)
-        if info_str:
-            legend_title += f"\n{info_str}"
 
-        for context_label, context_data in df.groupby(
-            "context_label", sort=True, dropna=False
-        ):
-            label = (
-                context_label.replace("hl_task_", "Task ")
-                .replace("subtask_idx_", "Subtask ")
-                .replace("msg_budget_per_agent_", "Comms ")
-                .replace("/", ", ")
+        for axis, subtask in zip(axes, subtasks):
+            subtask_df = df[
+                df["hl_task"].apply(lambda value, target=subtask: value == target)
+            ] if subtasks != [("all",)] else df
+            seed_values = (
+                sorted(subtask_df["seed"].dropna().unique())
+                if "seed" in subtask_df
+                else []
             )
-            axis.plot(
-                context_data["t_env"],
-                context_data[metric],
-                marker="o",
-                alpha=1.0,
-                label=label,
-            )
+            seed_title = ""
+            if len(seed_values) == 1:
+                seed_title = f" — Seed {int(seed_values[0])}"
+            elif len(seed_values) > 1:
+                seed_title = " — Seeds " + ", ".join(
+                    str(int(seed)) for seed in seed_values
+                )
+            for comms in comms_levels:
+                comms_df = subtask_df[
+                    subtask_df["msg_budget_per_agent"] == comms
+                ].sort_values("t_env")
+                if comms_df.empty:
+                    continue
+                axis.plot(
+                    comms_df["t_env"],
+                    comms_df[metric],
+                    marker="o",
+                    alpha=1.0,
+                    label=f"Comms {int(comms)}",
+                )
             if metric == "test_task_completed_mean":
                 axis.set_ylim(-0.05, 1.05)
+            axis.set_ylabel(metric)
+            axis.set_title(f"Subtask {subtask}{seed_title}", loc="left")
+            axis.grid(True)
+            axis.legend(title=legend_title, fontsize="small")
 
-        axis.set_xlabel("t_env")
-        axis.set_ylabel(metric)
-        axis.set_title(metric)
-        axis.legend(title=legend_title)
-        axis.grid(True)
+        axes[-1].set_xlabel("t_env")
+        figure.suptitle(metric)
 
         image_path = join(output_dir, f"comms_eval_{metric}.png")
         figure.tight_layout()
@@ -243,6 +276,239 @@ def plot_success_vs_comms_by_subtask(
         figure.savefig(image_path)
         plt.close(figure)
         image_paths.append(image_path)
+    return image_paths
+
+
+def plot_task_completion_by_subtask(
+    data: pd.DataFrame,
+    output_dir: str,
+) -> list[str]:
+    """Plot mean final task-completion rates by subtask and budget."""
+    required = {
+        "hl_task",
+        "msg_budget_per_agent",
+        "test_task_completed_mean",
+    }
+    missing = required - set(data.columns)
+    if missing:
+        raise ValueError(
+            "Task-completion plot data is missing columns: "
+            f"{sorted(missing)}."
+        )
+
+    df = data.copy()
+    df["hl_task"] = df["hl_task"].apply(
+        lambda value: (
+            tuple(ast.literal_eval(value))
+            if isinstance(value, str)
+            else tuple(value)
+            if isinstance(value, (list, tuple))
+            else value
+        )
+    )
+    df["msg_budget_per_agent"] = pd.to_numeric(
+        df["msg_budget_per_agent"],
+        errors="coerce",
+    )
+    df["test_task_completed_mean"] = pd.to_numeric(
+        df["test_task_completed_mean"],
+        errors="coerce",
+    )
+    if "test_n_episodes" in df:
+        df["test_n_episodes"] = pd.to_numeric(
+            df["test_n_episodes"],
+            errors="coerce",
+        )
+    else:
+        df["test_n_episodes"] = 1
+
+    makedirs(output_dir, exist_ok=True)
+    seeds = sorted(df["seed"].dropna().unique()) if "seed" in df else [None]
+    image_paths = []
+    for seed in seeds:
+        seed_df = df[df["seed"] == seed].copy() if seed is not None else df.copy()
+        subtasks = sorted(
+            seed_df["hl_task"].dropna().unique(),
+            key=lambda value: str(value),
+        )
+        budgets = sorted(
+            seed_df["msg_budget_per_agent"].dropna().unique(),
+            key=float,
+        )
+        if not subtasks or not budgets:
+            continue
+
+        summary_rows = []
+        for subtask in subtasks:
+            subtask_df = seed_df[
+                seed_df["hl_task"].apply(
+                    lambda value, target=subtask: value == target
+                )
+            ]
+            for budget in budgets:
+                context_df = subtask_df[
+                    subtask_df["msg_budget_per_agent"] == budget
+                ]
+                rates = context_df["test_task_completed_mean"].to_numpy(
+                    dtype=float
+                )
+                episode_counts = context_df["test_n_episodes"].to_numpy(
+                    dtype=float
+                )
+                valid = np.isfinite(rates) & np.isfinite(episode_counts)
+                rates = rates[valid]
+                episode_counts = episode_counts[valid]
+                if not len(rates):
+                    continue
+                weights = np.where(episode_counts > 0, episode_counts, 0.0)
+                if weights.sum() == 0:
+                    weights = np.ones_like(rates)
+                mean = float(np.average(rates, weights=weights))
+                state_keys = (
+                    context_df.loc[valid, "start_state"].map(repr).to_list()
+                    if "start_state" in context_df
+                    else list(range(len(rates)))
+                )
+                state_samples = {}
+                for state_key, rate, weight in zip(
+                    state_keys,
+                    rates,
+                    episode_counts,
+                ):
+                    state_samples.setdefault(state_key, []).append(
+                        (rate, weight)
+                    )
+                state_rates = []
+                for samples in state_samples.values():
+                    state_values = np.asarray(
+                        [sample[0] for sample in samples],
+                        dtype=float,
+                    )
+                    state_weights = np.asarray(
+                        [sample[1] for sample in samples],
+                        dtype=float,
+                    )
+                    if state_weights.sum() <= 0:
+                        state_weights = np.ones_like(state_values)
+                    state_rates.append(
+                        float(
+                            np.average(
+                                state_values,
+                                weights=state_weights,
+                            )
+                        )
+                    )
+                summary_rows.append(
+                    {
+                        "seed": seed,
+                        "hl_task": subtask,
+                        "msg_budget_per_agent": float(budget),
+                        "n_start_states": len(state_rates),
+                        "n_episodes": int(weights.sum()),
+                        "test_task_completed_mean": mean,
+                        "start_state_min": float(np.min(state_rates)),
+                        "start_state_max": float(np.max(state_rates)),
+                    }
+                )
+
+        if not summary_rows:
+            continue
+        summary = pd.DataFrame.from_records(summary_rows)
+        ncols = min(2, len(subtasks))
+        nrows = int(np.ceil(len(subtasks) / ncols))
+        figure, axes = plt.subplots(
+            nrows=nrows,
+            ncols=ncols,
+            figsize=(5.2 * ncols, 3.3 * nrows),
+            squeeze=False,
+            sharey=True,
+        )
+        positions = np.arange(len(budgets))
+        for axis, subtask in zip(axes.flat, subtasks):
+            task_summary = summary[
+                summary["hl_task"].apply(
+                    lambda value, target=subtask: value == target
+                )
+            ]
+            means = []
+            lower_errors = []
+            upper_errors = []
+            for budget in budgets:
+                context_summary = task_summary[
+                    task_summary["msg_budget_per_agent"] == budget
+                ]
+                if context_summary.empty:
+                    means.append(np.nan)
+                    lower_errors.append(np.nan)
+                    upper_errors.append(np.nan)
+                    continue
+                mean = float(
+                    context_summary["test_task_completed_mean"].iloc[0]
+                )
+                means.append(mean)
+                lower_errors.append(
+                    max(
+                        0.0,
+                        mean
+                        - float(
+                            context_summary["start_state_min"].iloc[0]
+                        ),
+                    )
+                )
+                upper_errors.append(
+                    max(
+                        0.0,
+                        float(
+                            context_summary["start_state_max"].iloc[0]
+                        )
+                        - mean,
+                    )
+                )
+            axis.errorbar(
+                positions,
+                means,
+                yerr=np.asarray([lower_errors, upper_errors]),
+                marker="o",
+                linewidth=1.8,
+                capsize=4,
+            )
+            axis.set_xticks(positions, [f"{budget:g}" for budget in budgets])
+            axis.set_ylim(-0.05, 1.05)
+            axis.set_xlabel("Communication capacity per agent")
+            axis.set_ylabel("Mean test task completion rate")
+            axis.set_title(
+                f"Subtask {subtask[0]} -> {subtask[1]}"
+                if isinstance(subtask, tuple) and len(subtask) == 2
+                else f"Subtask {subtask}"
+            )
+            axis.grid(axis="y", alpha=0.3)
+        for axis in axes.flat[len(subtasks) :]:
+            axis.set_visible(False)
+        seed_token = f"seed_{int(seed)}" if seed is not None else "all_seeds"
+        figure.suptitle(
+            "Per-subtask test completion "
+            f"({seed_token}; whiskers show start-state min-max)"
+        )
+        figure.tight_layout(rect=(0, 0, 1, 0.98))
+
+        csv_path = join(
+            output_dir,
+            f"test_task_completed_mean_by_subtask_{seed_token}.csv",
+        )
+        png_path = join(
+            output_dir,
+            f"test_task_completed_mean_by_subtask_{seed_token}.png",
+        )
+        pdf_path = join(
+            output_dir,
+            f"test_task_completed_mean_by_subtask_{seed_token}.pdf",
+        )
+        summary.to_csv(csv_path, index=False)
+        figure.savefig(png_path, dpi=300)
+        figure.savefig(pdf_path)
+        plt.close(figure)
+        image_paths.extend([png_path, pdf_path, csv_path])
+
     return image_paths
 
 
@@ -608,6 +874,7 @@ def plot_success_vs_cost_frontier(
     data: pd.DataFrame,
     output_dir: str,
     seed: int | None = None,
+    epsilon_p: float = 0.0,
 ) -> list[str]:
     """Plot mission-success versus normalized communication cost."""
     required = {
@@ -622,7 +889,24 @@ def plot_success_vs_cost_frontier(
         )
 
     makedirs(output_dir, exist_ok=True)
-    frontier = data.sort_values("pg")
+    frontier = data.sort_values("pg").copy()
+    epsilon_p = float(epsilon_p)
+    if "empirical_goal_probability" in frontier:
+        ours_feasible = (
+            frontier["empirical_goal_probability"]
+            >= frontier["pg"] + epsilon_p - 1e-12
+        )
+        frontier.loc[~ours_feasible, "ours_cost"] = np.nan
+    for cost_column, success_column in (
+        ("task_greedy_cost", "task_greedy_success"),
+        ("comms_greedy_cost", "comms_greedy_success"),
+    ):
+        if cost_column in frontier and success_column in frontier:
+            feasible = (
+                frontier[success_column]
+                >= frontier["pg"] + epsilon_p - 1e-12
+            )
+            frontier.loc[~feasible, cost_column] = np.nan
     seed_token = f"seed_{seed}" if seed is not None else "all_seeds"
     image_paths = []
 

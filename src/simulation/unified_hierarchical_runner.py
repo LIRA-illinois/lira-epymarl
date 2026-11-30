@@ -18,6 +18,7 @@ from src.simulation.context_utils import (
     plot_context_evaluation,
     plot_mixed_initial_distributions,
     plot_pg_iteration_verification,
+    plot_task_completion_by_subtask,
     plot_success_vs_comms_by_subtask,
     plot_success_vs_cost_frontier,
 )
@@ -34,6 +35,7 @@ from src.simulation.hierarchical_calibration import (
     read_calibration_manifest,
     save_calibration_manifest,
 )
+from src.simulation.hierarchical_config import LowLevelMode
 from src.simulation.hierarchical_evaluation import summarize_held_out_results
 from src.simulation.hierarchical_synthesis import (
     iterative_high_level_synthesis,
@@ -52,6 +54,7 @@ from src.simulation.hierarchical_types import (
 )
 from src.simulation.policy_artifacts import (
     read_option_policy_manifest,
+    load_option_policy_weights_artifact,
     save_option_policy_weights_artifact,
 )
 
@@ -195,6 +198,25 @@ def _log_wandb_table(logger, key: str, value: pd.DataFrame, t_env: int) -> None:
         )
 
 
+def _best_ours_candidate(result) -> object | None:
+    """Return the selected candidate or, for an incomplete search, the
+    lowest-cost empirical candidate.
+    """
+    selected = getattr(result, "selected_candidate", None)
+    if selected is not None:
+        return selected
+    candidates = tuple(getattr(result, "candidates", ()) or ())
+    if not candidates:
+        return None
+    return min(
+        candidates,
+        key=lambda candidate: (
+            float(candidate.empirical_cost),
+            -float(candidate.empirical_goal_probability),
+        ),
+    )
+
+
 def _log_wandb_plot_paths(
     logger,
     paths: list[str],
@@ -232,12 +254,16 @@ def _record_selected_calibration_replays(
         args.n_test_replays_save = int(n_replays)
 
     selected = []
-    seen_edges = set()
+    seen_edge_capacities = set()
     for row in setting_rows:
         setting = row.setting
-        if setting.subtask_edge in seen_edges:
+        edge_capacity = (
+            setting.subtask_edge,
+            setting.communication_capacity,
+        )
+        if edge_capacity in seen_edge_capacities:
             continue
-        seen_edges.add(setting.subtask_edge)
+        seen_edge_capacities.add(edge_capacity)
         selected.append(setting)
         if len(selected) >= max_settings:
             break
@@ -972,9 +998,7 @@ def run_mock_seed(
         training_plot_paths = plot_context_evaluation(
             training_df,
             training_plot_dir,
-            info_str=(
-                f"seed={policy_seed}; {len(checkpoints)} mock evaluation checkpoints"
-            ),
+            info_str="",
         )
         comms_plot_paths = plot_success_vs_comms_by_subtask(
             training_df,
@@ -1185,6 +1209,7 @@ def run_mock_seed(
                 pg=pg,
                 cost_normalizer=max(1, len(task_edges)),
             )
+            ours_candidate = _best_ours_candidate(result)
             frontier_results.append(
                 {
                     "seed": policy_seed,
@@ -1192,12 +1217,14 @@ def run_mock_seed(
                     "context_id": context_id,
                     "status": result.status.value,
                     "ours_cost": (
-                        selected.empirical_cost if selected is not None else np.nan
+                        ours_candidate.empirical_cost
+                        if ours_candidate is not None
+                        else np.nan
                     ),
                     "baseline_cost": baseline_cost,
                     "empirical_goal_probability": (
-                        selected.empirical_goal_probability
-                        if selected is not None
+                        ours_candidate.empirical_goal_probability
+                        if ours_candidate is not None
                         else np.nan
                     ),
                     "empirical_cost": (
@@ -1378,6 +1405,7 @@ def run_mock_seed(
             plot_df,
             join(artifact_root, "high_level"),
             seed=policy_seed,
+            epsilon_p=hierarchical_config.epsilon_p,
         )
         _log_wandb_plot_paths(
             simulation.logger,
@@ -1678,14 +1706,17 @@ class UnifiedHierarchicalSeedRunner:
             training_plot_paths = plot_context_evaluation(
                 real_evaluation_df,
                 join(comms_eval_dir, "training"),
-                info_str=(
-                    f"seed={policy_seed}; "
-                    f"real low-level statewise calibration"
-                ),
+                info_str="",
             )
             comms_plot_paths = plot_success_vs_comms_by_subtask(
                 real_evaluation_df,
                 comms_eval_dir,
+            )
+            task_completion_plot_paths = (
+                plot_task_completion_by_subtask(
+                    real_evaluation_df,
+                    comms_eval_dir,
+                )
             )
             selected_replay_settings = _record_selected_calibration_replays(
                 candidate_runner,
@@ -1748,6 +1779,12 @@ class UnifiedHierarchicalSeedRunner:
                 comms_plot_paths,
                 t_env,
                 f"comms_eval/seed_{policy_seed}",
+            )
+            _log_wandb_plot_paths(
+                self.logger,
+                task_completion_plot_paths,
+                t_env,
+                f"comms_eval/seed_{policy_seed}/test_task_completed_mean",
             )
         finally:
             (
@@ -1855,6 +1892,157 @@ class UnifiedHierarchicalSeedRunner:
         )
         return calibration_rows, shared_policy_bank
 
+    def load_frozen_shared_conditional_policy(
+        self,
+        hierarchical_config,
+        artifact_root: str,
+        policy_seed: int,
+        task_edges: tuple[tuple[int, int], ...],
+        capacities: list[float],
+    ) -> tuple[list[CalibrationRow], dict]:
+        """Load saved calibration and weights without running low-level training."""
+        calibration_rows = list(
+            read_calibration_manifest(artifact_root, policy_seed)
+        )
+        if not calibration_rows:
+            raise FileNotFoundError(
+                "Evaluation-only mode requires a saved calibration manifest for "
+                f"seed {policy_seed} under {artifact_root}."
+            )
+
+        expected_settings = set()
+        for edge in task_edges:
+            reset_options = _navigation_reset_options(
+                self.args,
+                edge,
+                capacities[0],
+            )
+            for start_state in _flatten_navigation_states(reset_options):
+                for capacity in capacities:
+                    expected_settings.add(
+                        OptionSettingKey(
+                            subtask_edge=edge,
+                            communication_capacity=capacity,
+                            start_state=start_state,
+                        )
+                    )
+
+        calibration_settings = {
+            row.setting for row in calibration_rows
+        }
+        if calibration_settings != expected_settings:
+            raise ValueError(
+                "Saved calibration settings do not match the current task, "
+                f"capacity, and start-state configuration for seed {policy_seed}: "
+                f"missing={len(expected_settings - calibration_settings)}, "
+                f"unexpected={len(calibration_settings - expected_settings)}."
+            )
+
+        option_artifacts = read_option_policy_manifest(
+            artifact_root,
+            policy_seed,
+        )
+        artifacts_by_setting = {}
+        for artifact in option_artifacts:
+            distribution = artifact.initial_state_distribution
+            if (
+                artifact.config_hash != "shared-conditional-v1"
+                or len(distribution.states) != 1
+                or len(distribution.probabilities) != 1
+                or not np.isclose(distribution.probabilities[0], 1.0)
+            ):
+                continue
+            setting = OptionSettingKey(
+                subtask_edge=artifact.subtask_edge,
+                communication_capacity=artifact.communication_capacity,
+                start_state=distribution.states[0],
+            )
+            if setting not in expected_settings:
+                continue
+            existing = artifacts_by_setting.get(setting)
+            if existing is None or artifact.timestep > existing.timestep:
+                artifacts_by_setting[setting] = artifact
+
+        missing_artifacts = expected_settings - set(artifacts_by_setting)
+        if missing_artifacts:
+            raise FileNotFoundError(
+                "Saved option-policy weights are incomplete for "
+                f"seed {policy_seed}: missing {len(missing_artifacts)} of "
+                f"{len(expected_settings)} statewise settings."
+            )
+
+        policy_bank = {}
+        for setting, artifact in artifacts_by_setting.items():
+            policy_bank[
+                (
+                    setting.subtask_edge[0],
+                    setting.subtask_edge[1],
+                    float(setting.communication_capacity),
+                    setting.start_state,
+                    policy_seed,
+                )
+            ] = load_option_policy_weights_artifact(artifact)
+
+        candidate_args = SN(**vars(self.args))
+        candidate_args.env_args = deepcopy(self.args.env_args)
+        if not hasattr(candidate_args, "batch_size"):
+            candidate_args.batch_size = 32
+        candidate_args.env_args["seed"] = policy_seed
+        candidate_args.seed = policy_seed
+        candidate_args.save_model = False
+        candidate_args.unique_policy_per_msg_budget = False
+        candidate_args.condition_on_msg_budget = True
+        candidate_args.condition_on_subtask = True
+        candidate_args.subtask_contexts = [
+            [edge[0], edge[1]] for edge in task_edges
+        ]
+        candidate_args.msg_budget_per_agent = [
+            int(capacity) for capacity in capacities
+        ]
+        candidate_args.env_args["msg_budget_per_agent"] = [
+            int(capacity) for capacity in capacities
+        ]
+
+        original_context = (
+            self.args,
+            self.runner,
+            getattr(self.simulation, "buffer", None),
+            getattr(self.simulation, "learner", None),
+            getattr(self.simulation, "n_eval_eps", None),
+        )
+        numpy_state = np.random.get_state()
+        torch_state = th.random.get_rng_state()
+        cuda_states = th.cuda.get_rng_state_all() if th.cuda.is_available() else None
+        try:
+            np.random.seed(policy_seed)
+            th.manual_seed(policy_seed)
+            self.args, self.runner, buffer, learner = build_sim(
+                candidate_args,
+                self.logger,
+            )
+            self.simulation.buffer = buffer
+            self.simulation.learner = learner
+            self.simulation.n_eval_eps = max(
+                1,
+                candidate_args.test_nepisode // self.runner.batch_size,
+            )
+            self._shared_candidate_runner = self.runner
+            self._shared_candidate_args = candidate_args
+        finally:
+            (
+                self.args,
+                self.runner,
+                self.simulation.buffer,
+                self.simulation.learner,
+                self.simulation.n_eval_eps,
+            ) = original_context
+            np.random.set_state(numpy_state)
+            th.random.set_rng_state(torch_state)
+            if cuda_states is not None:
+                th.cuda.set_rng_state_all(cuda_states)
+
+        return calibration_rows, policy_bank
+
     def collect_real_option_library(
         self,
         hierarchical_config,
@@ -1905,14 +2093,30 @@ class UnifiedHierarchicalSeedRunner:
             frontier_rows = []
             real_iteration_rows = []
             mixed_distribution_rows = []
-            seed_rows, seed_policy_bank = self.collect_real_option_library(
-                hierarchical_config,
-                artifact_root,
-                policy_seed,
-                task_edges,
-                capacities,
-                n_calibration,
-            )
+            if hierarchical_config.low_level_mode == LowLevelMode.EVALUATION_ONLY:
+                seed_rows, seed_policy_bank = (
+                    self.load_frozen_shared_conditional_policy(
+                        hierarchical_config,
+                        artifact_root,
+                        policy_seed,
+                        task_edges,
+                        capacities,
+                    )
+                )
+            elif hierarchical_config.low_level_mode == LowLevelMode.TRAIN:
+                seed_rows, seed_policy_bank = self.collect_real_option_library(
+                    hierarchical_config,
+                    artifact_root,
+                    policy_seed,
+                    task_edges,
+                    capacities,
+                    n_calibration,
+                )
+            else:
+                raise NotImplementedError(
+                    "The real unified runner supports low_level_mode=train or "
+                    "evaluation_only; calibration_only is not implemented."
+                )
             calibration_rows.extend(seed_rows)
             policy_bank.update(seed_policy_bank)
             loaded_rows = read_calibration_manifest(
@@ -2052,6 +2256,7 @@ class UnifiedHierarchicalSeedRunner:
                             cost_normalizer=len(task_edges),
                         )
                     )
+                    ours_candidate = _best_ours_candidate(result)
                     frontier_rows.append(
                         {
                             "seed": policy_seed,
@@ -2060,19 +2265,19 @@ class UnifiedHierarchicalSeedRunner:
                             "status": result.status.value,
                             "search_error": result.search_error,
                             "ours_cost": (
-                                selected.empirical_cost
-                                if selected is not None
+                                ours_candidate.empirical_cost
+                                if ours_candidate is not None
                                 else np.nan
                             ),
                             "baseline_cost": baseline_cost,
                             "empirical_goal_probability": (
-                                selected.empirical_goal_probability
-                                if selected is not None
+                                ours_candidate.empirical_goal_probability
+                                if ours_candidate is not None
                                 else np.nan
                             ),
                             "empirical_cost": (
-                                selected.empirical_cost
-                                if selected is not None
+                                ours_candidate.empirical_cost
+                                if ours_candidate is not None
                                 else np.nan
                             ),
                             "candidate_count": len(result.candidates),
@@ -2110,6 +2315,7 @@ class UnifiedHierarchicalSeedRunner:
                     "high_level",
                 ),
                 seed=policy_seed,
+                epsilon_p=hierarchical_config.epsilon_p,
             )
             shared_candidate_runner = getattr(
                 self,

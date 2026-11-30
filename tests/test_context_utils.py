@@ -1,10 +1,12 @@
 import pandas as pd
+import matplotlib.pyplot as plt
 
 from src.simulation.context_utils import (
     evaluation_context_label,
     plot_combined_context_evaluation,
     plot_context_evaluation,
     plot_mixed_initial_distributions,
+    plot_task_completion_by_subtask,
 )
 
 
@@ -55,6 +57,120 @@ def test_context_plot_apis_save_metrics_for_all_contexts(tmp_path):
     assert len(combined_image_paths) == 4
     assert all(path.endswith(".png") for path in image_paths)
     assert all(path.endswith(".png") for path in combined_image_paths.values())
+
+
+def test_task_completion_plot_aggregates_start_states_by_task_and_budget(
+    tmp_path,
+    monkeypatch,
+):
+    figures = []
+    original_subplots = plt.subplots
+
+    def capture_subplots(*args, **kwargs):
+        figure, axes = original_subplots(*args, **kwargs)
+        figures.append(figure)
+        return figure, axes
+
+    monkeypatch.setattr(
+        "src.simulation.context_utils.plt.subplots",
+        capture_subplots,
+    )
+    rows = pd.DataFrame.from_records(
+        [
+            {
+                "seed": 17,
+                "hl_task": "[0, 1]",
+                "start_state": "[1, 1, 1]",
+                "msg_budget_per_agent": 0,
+                "test_task_completed_mean": 0.5,
+                "test_n_episodes": 100,
+            },
+            {
+                "seed": 17,
+                "hl_task": "[0, 1]",
+                "start_state": "[1, 1, 2]",
+                "msg_budget_per_agent": 0,
+                "test_task_completed_mean": 0.75,
+                "test_n_episodes": 300,
+            },
+            {
+                "seed": 17,
+                "hl_task": "[0, 1]",
+                "start_state": "[1, 1, 1]",
+                "msg_budget_per_agent": 1,
+                "test_task_completed_mean": 0.6,
+                "test_n_episodes": 100,
+            },
+            {
+                "seed": 17,
+                "hl_task": "[0, 1]",
+                "start_state": "[1, 1, 2]",
+                "msg_budget_per_agent": 1,
+                "test_task_completed_mean": 0.8,
+                "test_n_episodes": 100,
+            },
+            {
+                "seed": 17,
+                "hl_task": "[1, 2]",
+                "start_state": "[1, 1, 1]",
+                "msg_budget_per_agent": 0,
+                "test_task_completed_mean": 0.4,
+                "test_n_episodes": 200,
+            },
+            {
+                "seed": 17,
+                "hl_task": "[1, 2]",
+                "start_state": "[1, 1, 1]",
+                "msg_budget_per_agent": 1,
+                "test_task_completed_mean": 0.6,
+                "test_n_episodes": 200,
+            },
+        ]
+    )
+
+    paths = plot_task_completion_by_subtask(rows, str(tmp_path))
+
+    assert len(paths) == 3
+    assert (
+        tmp_path
+        / "test_task_completed_mean_by_subtask_seed_17.png"
+    ).is_file()
+    summary = pd.read_csv(
+        tmp_path / "test_task_completed_mean_by_subtask_seed_17.csv"
+    )
+    assert len(summary) == 4
+    budget_zero = summary[
+        (summary["hl_task"] == "(0, 1)")
+        & (summary["msg_budget_per_agent"] == 0)
+    ].iloc[0]
+    budget_one = summary[
+        (summary["hl_task"] == "(0, 1)")
+        & (summary["msg_budget_per_agent"] == 1)
+    ].iloc[0]
+    assert budget_zero["n_start_states"] == 2
+    assert budget_zero["n_episodes"] == 400
+    assert budget_zero["test_task_completed_mean"] == 0.6875
+    assert budget_zero["start_state_min"] == 0.5
+    assert budget_zero["start_state_max"] == 0.75
+    assert budget_one["n_start_states"] == 2
+    assert budget_one["n_episodes"] == 200
+    assert budget_one["test_task_completed_mean"] == 0.7
+    assert budget_one["start_state_min"] == 0.6
+    assert budget_one["start_state_max"] == 0.8
+    assert len(figures) == 1
+    assert len(figures[0].axes) == 2
+    assert {
+        axis.get_title() for axis in figures[0].axes
+    } == {"Subtask 0 -> 1", "Subtask 1 -> 2"}
+    assert all(
+        axis.get_xlabel() == "Communication capacity per agent"
+        for axis in figures[0].axes
+    )
+    assert all(
+        container.has_yerr
+        for axis in figures[0].axes
+        for container in axis.containers
+    )
 
 
 def test_mixed_initial_distribution_plot_exports_png_pdf_and_csv(tmp_path):

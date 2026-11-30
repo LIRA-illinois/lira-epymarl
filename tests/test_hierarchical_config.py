@@ -76,6 +76,45 @@ def test_legacy_simulation_still_builds_runner(monkeypatch):
     assert simulation.n_eval_eps == 5
 
 
+def test_best_ours_candidate_falls_back_to_lowest_cost_candidate():
+    from src.simulation.hierarchical_types import (
+        CertificateStatus,
+        ContextKey,
+        HighLevelCandidate,
+        PolicyScope,
+    )
+    from src.simulation.unified_hierarchical_runner import _best_ours_candidate
+
+    context = ContextKey("unified", PolicyScope.SHARED_ACROSS_CONTEXTS, 101)
+    candidates = (
+        HighLevelCandidate(
+            context_key=context,
+            goal_probability_spec=0.85,
+            empirical_goal_probability=0.70,
+            empirical_cost=0.80,
+            status=CertificateStatus.NO_CERTIFIED_CANDIDATE,
+            iteration=0,
+        ),
+        HighLevelCandidate(
+            context_key=context,
+            goal_probability_spec=0.85,
+            empirical_goal_probability=0.75,
+            empirical_cost=0.60,
+            status=CertificateStatus.NO_CERTIFIED_CANDIDATE,
+            iteration=1,
+        ),
+    )
+
+    result = SimpleNamespace(
+        selected_candidate=None,
+        candidates=candidates,
+    )
+
+    fallback = _best_ours_candidate(result)
+
+    assert fallback is candidates[1]
+
+
 def test_wandb_logging_helpers_log_tables_and_pngs(tmp_path):
     from src.simulation.unified_hierarchical_runner import (
         _log_wandb_plot_paths,
@@ -869,3 +908,103 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         / "pg_0.60"
         / "candidate_manifest.json"
     ).is_file()
+
+
+def test_load_frozen_shared_policy_reuses_calibration_and_weights(
+    tmp_path,
+    monkeypatch,
+):
+    import torch
+
+    from src.simulation.hierarchical_calibration import save_calibration_manifest
+    from src.simulation.hierarchical_types import (
+        LowLevelPolicyArtifact,
+        StateDistribution,
+    )
+    from src.simulation.policy_artifacts import save_option_policy_weights_artifact
+
+    seed = 919
+    setting = OptionSettingKey((0, 1), 1.0, (0, 0))
+    calibration_row = CalibrationRow(
+        setting=setting,
+        outcomes=(CalibrationOutcome.success((1, 0)),),
+        seed=seed,
+    )
+    save_calibration_manifest(tmp_path, seed, [calibration_row])
+    save_option_policy_weights_artifact(
+        tmp_path,
+        LowLevelPolicyArtifact(
+            seed=seed,
+            subtask_edge=(0, 1),
+            communication_capacity=1.0,
+            initial_state_distribution=StateDistribution.singleton((0, 0)),
+            timestep=100,
+            checkpoint_path="unused",
+            config_hash="shared-conditional-v1",
+        ),
+        {"agent.weight": torch.tensor([1.0])},
+    )
+
+    candidate_runner = SimpleNamespace(
+        batch_size=1,
+        t_env=0,
+        mac=SimpleNamespace(agent=SimpleNamespace()),
+    )
+    build_calls = []
+    monkeypatch.setattr(
+        "src.simulation.unified_hierarchical_runner._navigation_reset_options",
+        lambda *args: {},
+    )
+    monkeypatch.setattr(
+        "src.simulation.unified_hierarchical_runner._flatten_navigation_states",
+        lambda options: ((0, 0),),
+    )
+    monkeypatch.setattr(
+        "src.simulation.unified_hierarchical_runner.build_sim",
+        lambda args, logger: (
+            build_calls.append(args) or args,
+            candidate_runner,
+            object(),
+            object(),
+        ),
+    )
+
+    original_runner = SimpleNamespace(t_env=0)
+    simulation = SimpleNamespace(
+        args=SimpleNamespace(
+            env_args={},
+            seed=seed,
+            n_agents=3,
+            msg_budget_per_agent=[1],
+            test_nepisode=2,
+        ),
+        runner=original_runner,
+        logger=SimpleNamespace(),
+        buffer=None,
+        learner=None,
+        n_eval_eps=None,
+    )
+    runner = UnifiedHierarchicalSeedRunner(simulation)
+    config = UnifiedHierarchicalConfig(
+        task_sequence=((0, 1),),
+        pg_values=(0.5,),
+        epsilon_est=0.05,
+        beta=0.95,
+        epsilon_p=0.05,
+        n_max=1,
+        resume=HierarchicalResumeMode.LATEST,
+    )
+
+    rows, policy_bank = runner.load_frozen_shared_conditional_policy(
+        config,
+        str(tmp_path),
+        seed,
+        ((0, 1),),
+        [1.0],
+    )
+
+    assert rows == [calibration_row]
+    assert len(build_calls) == 1
+    assert policy_bank[(0, 1, 1.0, (0, 0), seed)]["agent.weight"].item() == 1.0
+    assert runner._shared_candidate_runner is candidate_runner
+    assert simulation.runner is original_runner

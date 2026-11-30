@@ -348,11 +348,15 @@ class ILPModel(OptimizationProblem):
     def _build_solution(self) -> Solution:
         sol = Solution()
         occupancy_by_state: dict[int, float] = {}
-        for (state, _), variable in self.opt_vars.task_occupancy.items():
+        for (state, next_state), variable in self.opt_vars.task_occupancy.items():
+            if state == next_state:
+                continue
             occupancy_by_state[state] = occupancy_by_state.get(state, 0.0) + variable.X
 
         task_rows = []
         for (state, next_state), variable in self.opt_vars.task_occupancy.items():
+            if state == next_state:
+                continue
             outgoing_occupancy = occupancy_by_state[state]
             if outgoing_occupancy > 0.0:
                 action_probability = variable.X / outgoing_occupancy

@@ -29,6 +29,53 @@ from src.simulation.hierarchical_types import (
 )
 
 
+def test_greedy_project_baselines_preserve_branch_flow():
+    edges = ((0, 1), (0, 2), (1, 3), (2, 3))
+    rows = []
+    success_rates = {
+        (0, 1): 0.50,
+        (0, 2): 0.50,
+        (1, 3): 1.00,
+        (2, 3): 1.00,
+    }
+    for edge in edges:
+        success_rate = success_rates[edge]
+        for capacity in (0.0, 1.0, 2.0):
+            outcomes = tuple(
+                CalibrationOutcome.success((edge[1], 0))
+                if index / 100 < success_rate
+                else CalibrationOutcome.failure()
+                for index in range(100)
+            )
+            rows.append(
+                CalibrationRow(
+                    setting=OptionSettingKey(
+                        subtask_edge=edge,
+                        communication_capacity=capacity,
+                        start_state=(0, 0) if edge[0] == 0 else (edge[0], 0),
+                    ),
+                    outcomes=outcomes,
+                    seed=101,
+                )
+            )
+
+    task_greedy, comms_greedy = greedy_project_baselines(
+        task_edges=edges,
+        goal_states=(3,),
+        root_state=0,
+        root_initial_distribution=StateDistribution.singleton((0, 0)),
+        communication_capacities=(0.0, 1.0, 2.0),
+        calibration_rows=tuple(rows),
+        pg=0.55,
+        cost_normalizer=4,
+    )
+
+    assert np.isclose(task_greedy.goal_probability, 0.50)
+    assert np.isclose(comms_greedy.goal_probability, 0.50)
+    assert np.isclose(task_greedy.expected_communication_cost, 0.75)
+    assert np.isclose(comms_greedy.expected_communication_cost, 0.5)
+
+
 def test_greedy_project_baselines_choose_edge_and_minimum_budget():
     edges = ((0, 1), (0, 2))
     rows = []
@@ -72,7 +119,9 @@ def test_greedy_project_baselines_choose_edge_and_minimum_budget():
     assert comms_greedy.goal_probability == pytest.approx(0.90)
     assert comms_greedy.expected_communication_cost == pytest.approx(0.0)
     assert set(task_greedy.edge_success_rates) == {((0, 1), 2.0)}
-    assert set(comms_greedy.edge_success_rates) == {((0, 1), 0.0)}
+    assert set(comms_greedy.edge_success_rates) == {
+        ((0, 1), 0.0),
+    }
 
 
 def test_m_est_matches_finite_sample_formula():
@@ -431,6 +480,72 @@ def test_collect_statewise_calibration_row_preserves_outcomes():
         "states": [[[0, 0]]],
         "probs": [1.0],
     }
+
+
+def test_selected_calibration_replays_include_each_edge_capacity():
+    from src.simulation.unified_hierarchical_runner import (
+        _record_selected_calibration_replays,
+    )
+
+    recording_calls = []
+
+    class _ReplayRunner:
+        args = SimpleNamespace(
+            save_test_replays=True,
+            n_test_replays_save=2,
+        )
+        t_env = 800
+
+        def start_recording(self, **kwargs):
+            recording_calls.append(("start", kwargs))
+
+        def run(self, **kwargs):
+            recording_calls.append(("run", kwargs))
+
+        def stop_recording(self, **kwargs):
+            recording_calls.append(("stop", kwargs))
+
+    setting_rows = []
+    for edge in ((0, 1),):
+        for capacity in (0.0, 1.0, 2.0):
+            setting_rows.append(
+                CalibrationRow(
+                    setting=OptionSettingKey(
+                        subtask_edge=edge,
+                        communication_capacity=capacity,
+                        start_state=(0, 0),
+                    ),
+                    outcomes=(CalibrationOutcome.success((1, 0)),),
+                    seed=101,
+                )
+            )
+
+    selected = _record_selected_calibration_replays(
+        _ReplayRunner(),
+        setting_rows=setting_rows,
+        reset_option_builder=lambda setting: {
+            "hl_task": list(setting.subtask_edge),
+            "msg_budget_per_agent": setting.communication_capacity,
+        },
+        max_settings=6,
+        n_replays=2,
+    )
+
+    assert {setting.communication_capacity for setting in selected} == {
+        0.0,
+        1.0,
+        2.0,
+    }
+    prefixes = [
+        call[1]["video_prefix"]
+        for call in recording_calls
+        if call[0] == "start"
+    ]
+    assert prefixes == [
+        "replay-task-0-1-msg-0.00",
+        "replay-task-0-1-msg-1.00",
+        "replay-task-0-1-msg-2.00",
+    ]
 
 
 def test_record_calibration_replays_uses_setting_prefix():
