@@ -1,3 +1,4 @@
+import logging
 import sys
 from collections import deque
 from types import ModuleType, SimpleNamespace
@@ -17,12 +18,24 @@ def test_grid_search_prints_total_configured_ray_runners(capsys):
             {"name": "lab-b", "n_runners": 4, "gpus": [0, 1]},
         ]
     )
+    host_memory = {
+        "lab-a": {
+            "total_gb": 64.0,
+            "available_gb": 32.0,
+        },
+        "lab-b": {
+            "total_gb": 128.0,
+            "available_gb": 64.0,
+        },
+    }
 
-    grid_search._print_ray_cluster_runners()
+    grid_search._print_ray_cluster_runners({1: 2.41}, n_runs=7, host_memory=host_memory)
 
     output = capsys.readouterr().out
-    assert "- lab-a: 3 runners, GPUs [0]" in output
-    assert "- lab-b: 4 runners, GPUs [0, 1]" in output
+    assert "Ray cluster runners:" in output
+    assert "batch_size_run=1: ~2 GB" in output
+    assert "- lab-a: 3 runners, GPUs [0]; up to 3 active, ~7 GB projected" in output
+    assert "- lab-b: 4 runners, GPUs [0, 1]; up to 4 active, ~10 GB projected" in output
     assert "- Total available runners: 7" in output
 
 
@@ -31,19 +44,17 @@ def test_grid_search_projects_ram_per_ray_host_and_warns_when_over_capacity(caps
     grid_search.args = SimpleNamespace(computer="ray-cluster")
     grid_search.ray_cluster = SimpleNamespace(
         hosts=[
-            {"name": "lab-a", "n_runners": 2},
-            {"name": "lab-b", "n_runners": 2},
+            {"name": "lab-a", "n_runners": 2, "gpus": [0]},
+            {"name": "lab-b", "n_runners": 2, "gpus": [0, 1]},
         ],
         get_host_memory_info=lambda: {
             "lab-a": {
                 "total_gb": 32.0,
                 "available_gb": 10.0,
-                "ray_memory_gb": 20.0,
             },
             "lab-b": {
                 "total_gb": 64.0,
                 "available_gb": 32.0,
-                "ray_memory_gb": 40.0,
             },
         },
     )
@@ -54,11 +65,12 @@ def test_grid_search_projects_ram_per_ray_host_and_warns_when_over_capacity(caps
     )
 
     output = capsys.readouterr().out
-    assert "batch_size_run=10: 10.15 GB per runner" in output
-    assert "lab-a: up to 2 active runners x 10.15 GB = 20.30 GB projected" in output
-    assert "WARNING: lab-a projected demand exceeds currently available RAM" in output
-    assert "WARNING: lab-a projected demand exceeds Ray-advertised memory" in output
-    assert "lab-b: up to 2 active runners x 10.15 GB = 20.30 GB projected" in output
+    assert "Ray cluster runners:" in output
+    assert output.index("Ray cluster runners:") < output.index("batch_size_run=10")
+    assert "batch_size_run=10: ~10 GB" in output
+    assert "lab-a: 2 runners, GPUs [0]; up to 2 active, ~20 GB projected" in output
+    assert "WARNING: lab-a projection exceeds currently available RAM." in output
+    assert "lab-b: 2 runners, GPUs [0, 1]; up to 2 active, ~20 GB projected" in output
     assert "WARNING: lab-b" not in output
 
 
@@ -82,10 +94,9 @@ def test_grid_search_projects_local_ram_using_active_runner_count(monkeypatch, c
     )
 
     output = capsys.readouterr().out
-    assert "Local machine: 3 active runners x 10.15 GB = 30.45 GB projected" in output
+    assert "Local machine: 3 active runners x 10 GB = 30 GB projected" in output
     assert (
-        "WARNING: projected demand exceeds currently available RAM by 10.45 GB"
-        in output
+        "WARNING: projected demand exceeds currently available RAM." in output
     )
 
 
@@ -108,7 +119,12 @@ def test_get_host_memory_info_uses_node_affine_probe(monkeypatch):
     captured = {}
     fake_ray = ModuleType("ray")
     fake_ray.is_initialized = lambda: True
-    fake_ray.init = lambda: SimpleNamespace(dashboard_url=None)
+
+    def fake_init(logging_level=None):
+        captured["logging_level"] = logging_level
+        return SimpleNamespace(dashboard_url=None)
+
+    fake_ray.init = fake_init
     fake_ray.nodes = lambda: [
         {
             "Alive": True,
@@ -156,9 +172,9 @@ def test_get_host_memory_info_uses_node_affine_probe(monkeypatch):
         "lab-a": {
             "total_gb": 32.0,
             "available_gb": 12.0,
-            "ray_memory_gb": 16.0,
         }
     }
+    assert captured["logging_level"] == logging.ERROR
     assert captured["options"]["num_cpus"] == 0
     strategy = captured["options"]["scheduling_strategy"]
     assert strategy.node_id == "node-a"
@@ -285,15 +301,20 @@ def test_load_lab_hosts_requires_absolute_project_path(tmp_path):
 
 
 @pytest.mark.parametrize("already_initialized", [False, True])
+@pytest.mark.parametrize("quiet_connection_logs", [False, True])
 def test_ray_session_only_shuts_down_ray_it_started(
-    monkeypatch, already_initialized
+    monkeypatch, already_initialized, quiet_connection_logs
 ):
     calls = []
+    ray_logger = logging.getLogger("ray")
+    previous_log_level = ray_logger.level
     fake_ray = ModuleType("ray")
     fake_ray.is_initialized = lambda: already_initialized
 
-    def fake_init(address=None):
-        calls.append(("init", address))
+    def fake_init(address=None, logging_level=None):
+        calls.append(("init", address, logging_level))
+        if logging_level is not None:
+            ray_logger.setLevel(logging_level)
         return SimpleNamespace(dashboard_url="http://localhost:8265")
 
     fake_ray.init = fake_init
@@ -316,12 +337,22 @@ def test_ray_session_only_shuts_down_ray_it_started(
         fake_scheduling,
     )
 
-    with RayCluster._ray_session("ray-address") as (ray, context, strategy):
+    with RayCluster._ray_session(
+        "ray-address",
+        quiet_connection_logs=quiet_connection_logs,
+    ) as (ray, context, strategy):
         assert ray is fake_ray
         assert context.dashboard_url == "http://localhost:8265"
         assert strategy is FakeNodeAffinitySchedulingStrategy
 
-    expected_calls = [("init", None if already_initialized else "ray-address")]
+    assert ray_logger.level == previous_log_level
+    expected_calls = [
+        (
+            "init",
+            None if already_initialized else "ray-address",
+            logging.ERROR if quiet_connection_logs else None,
+        )
+    ]
     if not already_initialized:
         expected_calls.append(("shutdown", None))
     assert calls == expected_calls

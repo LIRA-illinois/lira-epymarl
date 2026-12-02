@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import subprocess
@@ -16,7 +17,7 @@ _RUNNER_CONFIG_POLL_INTERVAL_SECONDS = 5
 class RayCluster:
     @classmethod
     @contextmanager
-    def _ray_session(cls, ray_address: str):
+    def _ray_session(cls, ray_address: str, *, quiet_connection_logs: bool = False):
         try:
             import ray
             from ray.util.scheduling_strategies import NodeAffinitySchedulingStrategy
@@ -27,9 +28,23 @@ class RayCluster:
             ) from error
 
         owns_ray = not ray.is_initialized()
-        ray_context = (
-            ray.init(address=ray_address) if owns_ray else ray.init()
-        )
+        ray_logger = logging.getLogger("ray")
+        previous_log_level = ray_logger.level
+        try:
+            if quiet_connection_logs and owns_ray:
+                ray_context = ray.init(
+                    address=ray_address,
+                    logging_level=logging.ERROR,
+                )
+            elif quiet_connection_logs:
+                ray_context = ray.init(logging_level=logging.ERROR)
+            elif owns_ray:
+                ray_context = ray.init(address=ray_address)
+            else:
+                ray_context = ray.init()
+        finally:
+            if quiet_connection_logs:
+                ray_logger.setLevel(previous_log_level)
         try:
             yield ray, ray_context, NodeAffinitySchedulingStrategy
         finally:
@@ -803,7 +818,7 @@ class RayCluster:
         self.open_ray_dashboard = open_ray_dashboard
 
     def get_host_memory_info(self) -> dict[str, dict[str, float]]:
-        """Read current system RAM and Ray memory capacity on each configured node."""
+        """Read current system RAM on each configured Ray node."""
         def probe_node_memory_gb() -> dict[str, float]:
             import psutil
 
@@ -814,7 +829,7 @@ class RayCluster:
                 "available_gb": memory.available / bytes_per_gib,
             }
 
-        with self._ray_session(self.ray_address) as (
+        with self._ray_session(self.ray_address, quiet_connection_logs=True) as (
             ray,
             _,
             NodeAffinitySchedulingStrategy,
@@ -835,18 +850,7 @@ class RayCluster:
                         f"{host['name']}, found {len(matching_nodes)}"
                     )
                 node = matching_nodes[0]
-                ray_memory_bytes = node.get("Resources", {}).get("memory")
-                if (
-                    not isinstance(ray_memory_bytes, (int, float))
-                    or isinstance(ray_memory_bytes, bool)
-                    or not isfinite(ray_memory_bytes)
-                    or ray_memory_bytes <= 0
-                ):
-                    raise ValueError(
-                        f"{host['name']} does not advertise a positive Ray memory "
-                        "resource."
-                    )
-                hosts_to_probe.append((host, ray_memory_bytes))
+                hosts_to_probe.append(host)
                 probe_refs.append(
                     probe_task.options(
                         num_cpus=0,
@@ -859,7 +863,7 @@ class RayCluster:
 
             measured_memory = ray.get(probe_refs)
             host_memory = {}
-            for (host, ray_memory_bytes), memory in zip(
+            for host, memory in zip(
                 hosts_to_probe,
                 measured_memory,
                 strict=True,
@@ -878,7 +882,6 @@ class RayCluster:
                 host_memory[host["name"]] = {
                     "total_gb": total_gb,
                     "available_gb": available_gb,
-                    "ray_memory_gb": ray_memory_bytes / (1024**3),
                 }
             return host_memory
 
@@ -888,7 +891,7 @@ class RayCluster:
         if self.cluster_config_path is not None:
             self._apply_runner_targets(self.hosts, self.cluster_config_path)
         command_queue = deque(str(command) for command in commands)
-        with self._ray_session(self.ray_address) as (
+        with self._ray_session(self.ray_address, quiet_connection_logs=True) as (
             ray,
             ray_context,
             NodeAffinitySchedulingStrategy,
