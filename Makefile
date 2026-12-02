@@ -50,7 +50,7 @@ run_experiment:
 ifeq ($(c),ray-cluster)
 	@set -e; \
 	session="exp_${e}_$$(date +%Y%m%d_%H%M%S)"; \
-	tmux new-session -d -s "$$session" '$(experiment_command)'; \
+	tmux new-session -d -s "$$session" '$(experiment_command) || { status=$$?; printf "\nExperiment failed with status %s.\n" "$$status"; exec bash -i; }'; \
 	if [ -n "$$TMUX" ]; then \
 		tmux switch-client -t "$$session"; \
 	else \

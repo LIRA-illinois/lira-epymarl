@@ -14,6 +14,101 @@ import yaml
 _RUNNER_CONFIG_POLL_INTERVAL_SECONDS = 5
 
 
+def _make_prepare_node_task():
+    def prepare_node(project_dir: str, gpus: list[int], sync_wandb: bool) -> dict:
+        setup_lines = [
+            "set -euo pipefail",
+            "test -f .venv/bin/activate",
+            "git rev-parse --show-toplevel >/dev/null",
+            "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper' && git diff --cached --ignore-submodules=none --quiet -- . ':(exclude)cms_paper' || { echo 'Repository has uncommitted changes outside cms_paper; refusing to update' >&2; git status --short --ignore-submodules=none --untracked-files=no -- . ':(exclude)cms_paper' >&2; exit 1; }",
+            "git pull --ff-only",
+            "git submodule sync --recursive -- . ':(exclude)cms_paper'",
+            "git submodule update --init --recursive -- . ':(exclude)cms_paper'",
+            "source .venv/bin/activate",
+            "python --version",
+        ]
+        if sync_wandb:
+            setup_lines.append("command -v wandb >/dev/null")
+
+        completed = subprocess.run(
+            ["bash", "-c", "\n".join(setup_lines)],
+            cwd=project_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode:
+            raise RuntimeError(
+                f"Repository/setup preflight failed in {project_dir}:\n"
+                f"{completed.stdout}{completed.stderr}"
+            )
+
+        available_gpus = []
+        if gpus:
+            gpu_result = subprocess.run(
+                ["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
+                cwd=project_dir,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            available_gpus = [
+                int(gpu) for gpu in gpu_result.stdout.splitlines() if gpu.strip()
+            ]
+            missing_gpus = set(gpus) - set(available_gpus)
+            if missing_gpus:
+                raise RuntimeError(
+                    f"{project_dir} does not have configured GPU IDs: "
+                    f"{sorted(missing_gpus)} (available: {sorted(available_gpus)})"
+                )
+
+        lock_path = join(project_dir, "poetry.lock")
+        if not os.path.isfile(lock_path):
+            raise RuntimeError(f"Missing poetry.lock in {project_dir}")
+        with open(lock_path, "rb") as lock_file:
+            lockfile_sha256 = sha256(lock_file.read()).hexdigest()
+
+        wandb_dir = join(project_dir, "results", "wandb")
+        baseline_runs = []
+        if os.path.isdir(wandb_dir):
+            baseline_runs = sorted(
+                name
+                for name in os.listdir(wandb_dir)
+                if "-run-" in name and os.path.isdir(join(wandb_dir, name))
+            )
+
+        environment_code = (
+            "import platform, sys; "
+            "print(sys.version_info.major); "
+            "print(platform.python_version())"
+        )
+        environment_result = subprocess.run(
+            [join(project_dir, ".venv", "bin", "python"), "-c", environment_code],
+            cwd=project_dir,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        python_major, python_version = environment_result.stdout.splitlines()
+
+        print(completed.stdout, end="")
+        return {
+            "available_gpus": available_gpus,
+            "baseline_runs": baseline_runs,
+            "venv": {
+                "python_major": int(python_major),
+                "python_version": python_version,
+                "lockfile_sha256": lockfile_sha256,
+            },
+        }
+
+    return prepare_node
+
+
+def _prepare_node_remote(ray):
+    return ray.remote(_make_prepare_node_task())
+
+
 class RayCluster:
     @classmethod
     @contextmanager
@@ -211,92 +306,7 @@ class RayCluster:
 
     @staticmethod
     def _prepare_node(project_dir: str, gpus: list[int], sync_wandb: bool) -> dict:
-        setup_lines = [
-            "set -euo pipefail",
-            "test -f .venv/bin/activate",
-            "git rev-parse --show-toplevel >/dev/null",
-            "git diff --quiet && git diff --cached --quiet || { echo 'Root repository has tracked local changes; refusing to update' >&2; exit 1; }",
-            "git submodule foreach --recursive 'git diff --quiet && git diff --cached --quiet || { echo \"Submodule has tracked local changes\" >&2; exit 1; }'",
-            "git pull --ff-only",
-            "git submodule sync --recursive",
-            "git submodule update --init --recursive",
-            "source .venv/bin/activate",
-            "python --version",
-        ]
-        if sync_wandb:
-            setup_lines.append("command -v wandb >/dev/null")
-
-        completed = subprocess.run(
-            ["bash", "-c", "\n".join(setup_lines)],
-            cwd=project_dir,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if completed.returncode:
-            raise RuntimeError(
-                f"Repository/setup preflight failed in {project_dir}:\n"
-                f"{completed.stdout}{completed.stderr}"
-            )
-
-        available_gpus = []
-        if gpus:
-            gpu_result = subprocess.run(
-                ["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
-                cwd=project_dir,
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            available_gpus = [
-                int(gpu) for gpu in gpu_result.stdout.splitlines() if gpu.strip()
-            ]
-            missing_gpus = set(gpus) - set(available_gpus)
-            if missing_gpus:
-                raise RuntimeError(
-                    f"{project_dir} does not have configured GPU IDs: "
-                    f"{sorted(missing_gpus)} (available: {sorted(available_gpus)})"
-                )
-
-        lock_path = join(project_dir, "poetry.lock")
-        if not os.path.isfile(lock_path):
-            raise RuntimeError(f"Missing poetry.lock in {project_dir}")
-        with open(lock_path, "rb") as lock_file:
-            lockfile_sha256 = sha256(lock_file.read()).hexdigest()
-
-        wandb_dir = join(project_dir, "results", "wandb")
-        baseline_runs = []
-        if os.path.isdir(wandb_dir):
-            baseline_runs = sorted(
-                name
-                for name in os.listdir(wandb_dir)
-                if "-run-" in name and os.path.isdir(join(wandb_dir, name))
-            )
-
-        environment_code = (
-            "import platform, sys; "
-            "print(sys.version_info.major); "
-            "print(platform.python_version())"
-        )
-        environment_result = subprocess.run(
-            [join(project_dir, ".venv", "bin", "python"), "-c", environment_code],
-            cwd=project_dir,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        python_major, python_version = environment_result.stdout.splitlines()
-
-        print(completed.stdout, end="")
-        return {
-            "available_gpus": available_gpus,
-            "baseline_runs": baseline_runs,
-            "venv": {
-                "python_major": int(python_major),
-                "python_version": python_version,
-                "lockfile_sha256": lockfile_sha256,
-            },
-        }
+        return _make_prepare_node_task()(project_dir, gpus, sync_wandb)
 
 
     @staticmethod
@@ -583,11 +593,10 @@ class RayCluster:
         setup_lines = [
             "set -euo pipefail",
             "git rev-parse --show-toplevel >/dev/null",
-            "git diff --quiet && git diff --cached --quiet || { echo 'Root repository has tracked local changes; refusing to update' >&2; exit 1; }",
-            "git submodule foreach --recursive 'git diff --quiet && git diff --cached --quiet || { echo \"Submodule has tracked local changes; refusing to update\" >&2; exit 1; }'",
+            "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper' && git diff --cached --ignore-submodules=none --quiet -- . ':(exclude)cms_paper' || { echo 'Repository has uncommitted changes outside cms_paper; refusing to update' >&2; git status --short --ignore-submodules=none --untracked-files=no -- . ':(exclude)cms_paper' >&2; exit 1; }",
             "git pull --ff-only",
-            "git submodule sync --recursive",
-            "git submodule update --init --recursive",
+            "git submodule sync --recursive -- . ':(exclude)cms_paper'",
+            "git submodule update --init --recursive -- . ':(exclude)cms_paper'",
         ]
         try:
             completed = subprocess.run(
@@ -941,7 +950,7 @@ class RayCluster:
                     soft=False,
                 )
 
-            prepare_task = ray.remote(_prepare_node)
+            prepare_task = _prepare_node_remote(ray)
             prepare_refs = [
                 prepare_task.options(
                     num_cpus=1,

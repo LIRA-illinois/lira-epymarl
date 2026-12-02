@@ -593,10 +593,48 @@ def test_checkout_update_fast_forwards_without_resetting_or_cleaning(
 
     assert captured["cwd"] == str(tmp_path)
     assert "git pull --ff-only" in shell_script
-    assert "git submodule update --init --recursive" in shell_script
+    assert "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper'" in shell_script
+    assert "git submodule foreach" not in shell_script
+    assert "git submodule sync --recursive -- . ':(exclude)cms_paper'" in shell_script
+    assert (
+        "git submodule update --init --recursive -- . ':(exclude)cms_paper'"
+        in shell_script
+    )
     assert "git reset" not in shell_script
     assert "git clean" not in shell_script
     assert outcome["returncode"] == 0
+
+
+def test_prepare_node_remote_uses_nested_cms_aware_task(tmp_path, monkeypatch):
+    captured_scripts = []
+    remote_functions = []
+    (tmp_path / "poetry.lock").write_text("lock", encoding="utf8")
+
+    def fake_run(command, cwd, capture_output, text, check):
+        if command[:2] == ["bash", "-c"]:
+            captured_scripts.append(command[-1])
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="3\n3.12.15\n", stderr="")
+
+    def fake_remote(function):
+        remote_functions.append(function)
+        return function
+
+    monkeypatch.setattr("src.experiments.ray_cluster.subprocess.run", fake_run)
+
+    prepare_task = ray_cluster._prepare_node_remote(
+        SimpleNamespace(remote=fake_remote)
+    )
+    prepare_task(str(tmp_path), gpus=[], sync_wandb=False)
+
+    assert len(remote_functions) == 1
+    assert "<locals>.prepare_node" in remote_functions[0].__qualname__
+    assert len(captured_scripts) == 1
+    script = captured_scripts[0]
+    assert "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper'" in script
+    assert "git submodule foreach" not in script
+    assert "git submodule update --init --recursive -- . ':(exclude)cms_paper'" in script
+    assert "git status --short --ignore-submodules=none --untracked-files=no" in script
 
 
 def test_preflight_accepts_python_minor_and_tooling_differences(capsys):
