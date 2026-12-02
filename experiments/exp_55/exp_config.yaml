@@ -56,27 +56,15 @@ parameters:
     values: [15]
   lr:
     values: [0.00005]
-  t_max:
-    values: [600]
-    # values: [3_000_000]
-  epsilon_anneal_time:
-    values: [1_500_000]
   test_nepisode:
-    values: [10]
-    # values: [50]
+    values: [50]
   test_interval:
-    values: [500]
-    # values: [500_000]
-  runner_log_interval:
-    values: [250]
+    values: [500_000]
   save_model_interval:
     values: [500_000]
   n_test_replays_save:
-    values: [2]
-    # values: [5]
+    values: [5]
 
-  msg_budget_per_agent:
-    values: [[0, 1, 2]]
   msg_filter_type:
     values: [hard_topk]
 
@@ -90,7 +78,9 @@ parameters:
   env_args.hierarchical:
     values: [True]
   env_args.n_agents:
-    values: [3, 5, 7]
+    values: [3, 5]
+  env_args.team_delay_prob:
+    values: [0.2, 0.4, 0.6]
   correlated_exploration:
     values: [True]
   correlated_exploration_prob:
@@ -121,6 +111,10 @@ parameters:
 conditional_parameters:
   env_args.n_agents:
     3:
+      t_max:
+        values: [3_000_000]
+      epsilon_anneal_time:
+        values: [1_500_000]
       env_args.map_name:
         values: [3ga_1r_two_level_small_hall]
       env_args.navigation_config:
@@ -130,12 +124,13 @@ conditional_parameters:
           ]
       env_args.n_agents_delay:
         values: [3]
-      env_args.team_delay_prob:
-        values: [0.5]
       msg_budget_per_agent:
         values: [[0, 1, 2]]
-
     5:
+      t_max:
+        values: [4_000_000]
+      epsilon_anneal_time:
+        values: [2_000_000]
       env_args.map_name:
         values: [5ga_1r_two_level_small_hall]
       env_args.navigation_config:
@@ -144,23 +139,6 @@ conditional_parameters:
             submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_branching_two_goals_small_hall_5_agents.yaml,
           ]
       env_args.n_agents_delay:
-        values: [2, 4, 5]
-      env_args.team_delay_prob:
-        values: [0.5]
+        values: [5]
       msg_budget_per_agent:
         values: [[0, 1, 2, 3, 4]]
-
-    7:
-      env_args.map_name:
-        values: [7ga_1r_two_level_small_hall]
-      env_args.navigation_config:
-        values:
-          [
-            submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_branching_two_goals_small_hall_7_agents.yaml,
-          ]
-      env_args.n_agents_delay:
-        values: [2, 4, 6, 7]
-      env_args.team_delay_prob:
-        values: [0.5]
-      msg_budget_per_agent:
-        values: [[0, 1, 2, 3, 4, 5, 6]]

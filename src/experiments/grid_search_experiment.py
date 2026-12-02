@@ -26,6 +26,7 @@ import pandas as pd
 import yaml
 from pandas.core.frame import DataFrame
 
+from src.experiments.ram_estimation import estimate_runner_ram_gb
 from src.experiments.ray_cluster import RayCluster
 from src.experiments.slurm_config import (
     Computers,
@@ -861,6 +862,7 @@ class GridSearch(object):
             for parameter, values in sweep_summary:
                 print(f"    {parameter}: {values}")
         print(f"- Markdown summary: {summary_path}")
+        self._print_ram_estimate(scenarios, n_runs)
 
         if getattr(self.args, "print_scenarios", False):
             self._print_scenario_table(scenarios, scenario_ids, parameters_to_print)
@@ -871,14 +873,7 @@ class GridSearch(object):
                     f"- Using {self.args.n_runners} parallel runners with a max of {ceil(n_runs / self.args.n_runners)} sequential runs per runner"
                 )
             else:
-                print("Ray cluster runners:")
-                if self.ray_cluster is None:
-                    raise RuntimeError("Ray cluster was not initialized")
-                for host in self.ray_cluster.hosts:
-                    print(
-                        f"- {host['name']}: {host['n_runners']} runners, "
-                        f"GPUs {host['gpus']}"
-                    )
+                self._print_ray_cluster_runners()
 
             save_path = join(self.job_dir, f"job_lab_{time_id}.txt")
             print(f"Saving python commands to {save_path}")
@@ -904,6 +899,140 @@ class GridSearch(object):
                 *(str(params.get(parameter, "-")) for parameter in parameters_to_print),
             ]
             print(" | ".join(values))
+
+    def _print_ray_cluster_runners(self) -> None:
+        if self.ray_cluster is None:
+            raise RuntimeError("Ray cluster was not initialized")
+        print("Ray cluster runners:")
+        total_runners = 0
+        for host in self.ray_cluster.hosts:
+            total_runners += host["n_runners"]
+            print(
+                f"- {host['name']}: {host['n_runners']} runners, "
+                f"GPUs {host['gpus']}"
+            )
+        print(f"- Total available runners: {total_runners}")
+
+    def _print_ram_estimate(self, scenarios: list[dict], n_runs: int) -> None:
+        """Print empirical incremental RAM projections before experiment launch."""
+        batch_sizes = set()
+        for scenario in scenarios:
+            batch_size = scenario.get("batch_size_run", 1)
+            if isinstance(batch_size, (list, tuple)):
+                if len(batch_size) != 1:
+                    raise ValueError(
+                        "Each scenario must have exactly one batch_size_run value."
+                    )
+                batch_size = batch_size[0]
+            if isinstance(batch_size, bool):
+                raise TypeError("batch_size_run must be an integer, not bool.")
+            try:
+                numeric_batch_size = float(batch_size)
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError(
+                    f"Invalid batch_size_run value: {batch_size!r}"
+                ) from error
+            if (
+                not np.isfinite(numeric_batch_size)
+                or numeric_batch_size <= 0
+                or not numeric_batch_size.is_integer()
+            ):
+                raise ValueError(
+                    f"batch_size_run must be a positive integer, got {batch_size!r}."
+                )
+            batch_sizes.add(int(numeric_batch_size))
+
+        if not batch_sizes:
+            batch_sizes.add(1)
+
+        estimates = {
+            batch_size: estimate_runner_ram_gb(batch_size)
+            for batch_size in sorted(batch_sizes)
+        }
+        print(
+            "- RAM estimate from the parallelization worksheet "
+            "(incremental per runner; piecewise linear):"
+        )
+        for batch_size, estimated_ram_gb in estimates.items():
+            print(
+                f"    batch_size_run={batch_size}: {estimated_ram_gb:.2f} GB per runner"
+            )
+
+        conservative_batch_size, conservative_ram_gb = max(
+            estimates.items(), key=lambda estimate: estimate[1]
+        )
+        print(
+            f"- Capacity projections use the largest estimate: "
+            f"batch_size_run={conservative_batch_size} "
+            f"({conservative_ram_gb:.2f} GB per runner)."
+        )
+
+        if self.args.computer == "lab":
+            import psutil
+
+            active_runners = min(n_runs, self.args.n_runners)
+            memory = psutil.virtual_memory()
+            total_gb = memory.total / (1024**3)
+            available_gb = memory.available / (1024**3)
+            self._print_ram_projection(
+                "Local machine",
+                active_runners,
+                conservative_ram_gb,
+                available_gb,
+                total_gb,
+            )
+        elif self.args.computer == "ray-cluster":
+            if self.ray_cluster is None:
+                raise RuntimeError("Ray cluster was not initialized")
+            host_memory = self.ray_cluster.get_host_memory_info()
+            print(
+                "- Ray projections use each host's runner target, capped by the "
+                "total run count; per-host maxima may not occur simultaneously."
+            )
+            for host in self.ray_cluster.hosts:
+                memory = host_memory[host["name"]]
+                active_runners = min(n_runs, host["n_runners"])
+                projected_gb = active_runners * conservative_ram_gb
+                print(
+                    f"- {host['name']}: up to {active_runners} active "
+                    f"runners x {conservative_ram_gb:.2f} GB = "
+                    f"{projected_gb:.2f} GB projected; "
+                    f"{memory['available_gb']:.2f} GB available of "
+                    f"{memory['total_gb']:.2f} GB RAM; "
+                    f"{memory['ray_memory_gb']:.2f} GB advertised to Ray."
+                )
+                if projected_gb > memory["available_gb"]:
+                    print(
+                        f"  WARNING: {host['name']} projected demand exceeds "
+                        f"currently available RAM by "
+                        f"{projected_gb - memory['available_gb']:.2f} GB."
+                    )
+                if projected_gb > memory["ray_memory_gb"]:
+                    print(
+                        f"  WARNING: {host['name']} projected demand exceeds "
+                        f"Ray-advertised memory by "
+                        f"{projected_gb - memory['ray_memory_gb']:.2f} GB."
+                    )
+
+    @staticmethod
+    def _print_ram_projection(
+        label: str,
+        active_runners: int,
+        ram_per_runner_gb: float,
+        available_gb: float,
+        total_gb: float,
+    ) -> None:
+        projected_gb = active_runners * ram_per_runner_gb
+        print(
+            f"- {label}: {active_runners} active runners x "
+            f"{ram_per_runner_gb:.2f} GB = {projected_gb:.2f} GB projected; "
+            f"{available_gb:.2f} GB available of {total_gb:.2f} GB RAM."
+        )
+        if projected_gb > available_gb:
+            print(
+                f"  WARNING: projected demand exceeds currently available RAM "
+                f"by {projected_gb - available_gb:.2f} GB."
+            )
 
     def _print_hardware_info(self) -> None:
         import psutil

@@ -48,10 +48,13 @@ experiment_command = cd "$(CURDIR)" && source .venv/bin/activate && ${cmd} src/e
 
 run_experiment:
 ifeq ($(c),ray-cluster)
-	@if tmux has-session 2>/dev/null; then \
-		tmux new-window -n 'exp_${e}' '$(experiment_command)'; \
+	@set -e; \
+	session="exp_${e}_$$(date +%Y%m%d_%H%M%S)"; \
+	tmux new-session -d -s "$$session" '$(experiment_command)'; \
+	if [ -n "$$TMUX" ]; then \
+		tmux switch-client -t "$$session"; \
 	else \
-		tmux new-session -s 'exp_${e}' '$(experiment_command)'; \
+		tmux attach-session -t "$$session"; \
 	fi
 else
 	@bash -c '$(experiment_command)'

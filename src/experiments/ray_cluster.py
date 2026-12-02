@@ -5,6 +5,7 @@ import webbrowser
 from collections import deque
 from contextlib import contextmanager
 from hashlib import sha256
+from math import isfinite
 from os.path import isabs, join
 
 import yaml
@@ -800,6 +801,86 @@ class RayCluster:
         self.ray_address = ray_address
         self.sync_wandb = sync_wandb
         self.open_ray_dashboard = open_ray_dashboard
+
+    def get_host_memory_info(self) -> dict[str, dict[str, float]]:
+        """Read current system RAM and Ray memory capacity on each configured node."""
+        def probe_node_memory_gb() -> dict[str, float]:
+            import psutil
+
+            memory = psutil.virtual_memory()
+            bytes_per_gib = 1024**3
+            return {
+                "total_gb": memory.total / bytes_per_gib,
+                "available_gb": memory.available / bytes_per_gib,
+            }
+
+        with self._ray_session(self.ray_address) as (
+            ray,
+            _,
+            NodeAffinitySchedulingStrategy,
+        ):
+            nodes_by_ip = {}
+            for node in ray.nodes():
+                if node.get("Alive"):
+                    nodes_by_ip.setdefault(node["NodeManagerAddress"], []).append(node)
+
+            probe_task = ray.remote(probe_node_memory_gb)
+            hosts_to_probe = []
+            probe_refs = []
+            for host in self.hosts:
+                matching_nodes = nodes_by_ip.get(host["ray_node_ip"], [])
+                if len(matching_nodes) != 1:
+                    raise ValueError(
+                        f"Expected one live Ray node at {host['ray_node_ip']} for "
+                        f"{host['name']}, found {len(matching_nodes)}"
+                    )
+                node = matching_nodes[0]
+                ray_memory_bytes = node.get("Resources", {}).get("memory")
+                if (
+                    not isinstance(ray_memory_bytes, (int, float))
+                    or isinstance(ray_memory_bytes, bool)
+                    or not isfinite(ray_memory_bytes)
+                    or ray_memory_bytes <= 0
+                ):
+                    raise ValueError(
+                        f"{host['name']} does not advertise a positive Ray memory "
+                        "resource."
+                    )
+                hosts_to_probe.append((host, ray_memory_bytes))
+                probe_refs.append(
+                    probe_task.options(
+                        num_cpus=0,
+                        scheduling_strategy=NodeAffinitySchedulingStrategy(
+                            node_id=node["NodeID"],
+                            soft=False,
+                        ),
+                    ).remote()
+                )
+
+            measured_memory = ray.get(probe_refs)
+            host_memory = {}
+            for (host, ray_memory_bytes), memory in zip(
+                hosts_to_probe,
+                measured_memory,
+                strict=True,
+            ):
+                total_gb = memory["total_gb"]
+                available_gb = memory["available_gb"]
+                if (
+                    not isfinite(total_gb)
+                    or total_gb <= 0
+                    or not isfinite(available_gb)
+                    or available_gb < 0
+                ):
+                    raise RuntimeError(
+                        f"{host['name']} returned invalid system memory information."
+                    )
+                host_memory[host["name"]] = {
+                    "total_gb": total_gb,
+                    "available_gb": available_gb,
+                    "ray_memory_gb": ray_memory_bytes / (1024**3),
+                }
+            return host_memory
 
     def run(self, commands) -> None:
         self.hosts = self.load_lab_hosts(self.config_path)

@@ -5,7 +5,88 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from src.experiments import ray_cluster, ray_nodes_git_update
+from src.experiments.grid_search_experiment import GridSearch
 from src.experiments.ray_cluster import RayCluster
+
+
+def test_grid_search_prints_total_configured_ray_runners(capsys):
+    grid_search = object.__new__(GridSearch)
+    grid_search.ray_cluster = SimpleNamespace(
+        hosts=[
+            {"name": "lab-a", "n_runners": 3, "gpus": [0]},
+            {"name": "lab-b", "n_runners": 4, "gpus": [0, 1]},
+        ]
+    )
+
+    grid_search._print_ray_cluster_runners()
+
+    output = capsys.readouterr().out
+    assert "- lab-a: 3 runners, GPUs [0]" in output
+    assert "- lab-b: 4 runners, GPUs [0, 1]" in output
+    assert "- Total available runners: 7" in output
+
+
+def test_grid_search_projects_ram_per_ray_host_and_warns_when_over_capacity(capsys):
+    grid_search = object.__new__(GridSearch)
+    grid_search.args = SimpleNamespace(computer="ray-cluster")
+    grid_search.ray_cluster = SimpleNamespace(
+        hosts=[
+            {"name": "lab-a", "n_runners": 2},
+            {"name": "lab-b", "n_runners": 2},
+        ],
+        get_host_memory_info=lambda: {
+            "lab-a": {
+                "total_gb": 32.0,
+                "available_gb": 10.0,
+                "ray_memory_gb": 20.0,
+            },
+            "lab-b": {
+                "total_gb": 64.0,
+                "available_gb": 32.0,
+                "ray_memory_gb": 40.0,
+            },
+        },
+    )
+
+    grid_search._print_ram_estimate(
+        [{"batch_size_run": [10]}],
+        n_runs=3,
+    )
+
+    output = capsys.readouterr().out
+    assert "batch_size_run=10: 10.15 GB per runner" in output
+    assert "lab-a: up to 2 active runners x 10.15 GB = 20.30 GB projected" in output
+    assert "WARNING: lab-a projected demand exceeds currently available RAM" in output
+    assert "WARNING: lab-a projected demand exceeds Ray-advertised memory" in output
+    assert "lab-b: up to 2 active runners x 10.15 GB = 20.30 GB projected" in output
+    assert "WARNING: lab-b" not in output
+
+
+def test_grid_search_projects_local_ram_using_active_runner_count(monkeypatch, capsys):
+    import psutil
+
+    grid_search = object.__new__(GridSearch)
+    grid_search.args = SimpleNamespace(computer="lab", n_runners=4)
+    monkeypatch.setattr(
+        psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            total=32 * 1024**3,
+            available=20 * 1024**3,
+        ),
+    )
+
+    grid_search._print_ram_estimate(
+        [{"batch_size_run": 10}],
+        n_runs=3,
+    )
+
+    output = capsys.readouterr().out
+    assert "Local machine: 3 active runners x 10.15 GB = 30.45 GB projected" in output
+    assert (
+        "WARNING: projected demand exceeds currently available RAM by 10.45 GB"
+        in output
+    )
 
 
 def test_ray_remote_entrypoints_keep_module_level_names():
@@ -13,6 +94,76 @@ def test_ray_remote_entrypoints_keep_module_level_names():
     assert ray_cluster._run_queue.__qualname__ == "_run_queue"
     assert ray_cluster._sync_node.__qualname__ == "_sync_node"
     assert ray_nodes_git_update._update_checkout.__qualname__ == "_update_checkout"
+
+
+def test_get_host_memory_info_uses_node_affine_probe(monkeypatch):
+    cluster = RayCluster.__new__(RayCluster)
+    cluster.hosts = [
+        {
+            "name": "lab-a",
+            "ray_node_ip": "10.0.0.1",
+        }
+    ]
+    cluster.ray_address = "ray-address"
+    captured = {}
+    fake_ray = ModuleType("ray")
+    fake_ray.is_initialized = lambda: True
+    fake_ray.init = lambda: SimpleNamespace(dashboard_url=None)
+    fake_ray.nodes = lambda: [
+        {
+            "Alive": True,
+            "NodeManagerAddress": "10.0.0.1",
+            "NodeID": "node-a",
+            "Resources": {"memory": 16 * 1024**3},
+        }
+    ]
+    fake_ray.get = lambda refs: [{"total_gb": 32.0, "available_gb": 12.0} for _ in refs]
+
+    class FakeNodeAffinitySchedulingStrategy:
+        def __init__(self, node_id, soft):
+            self.node_id = node_id
+            self.soft = soft
+
+    class FakeProbeTask:
+        def options(self, **options):
+            captured["options"] = options
+            return self
+
+        def remote(self):
+            return object()
+
+    def fake_remote(function):
+        captured["remote_function"] = function
+        return FakeProbeTask()
+
+    fake_ray.remote = fake_remote
+    fake_util = ModuleType("ray.util")
+    fake_scheduling = ModuleType("ray.util.scheduling_strategies")
+    fake_scheduling.NodeAffinitySchedulingStrategy = FakeNodeAffinitySchedulingStrategy
+    fake_util.scheduling_strategies = fake_scheduling
+    fake_ray.util = fake_util
+    monkeypatch.setitem(sys.modules, "ray", fake_ray)
+    monkeypatch.setitem(sys.modules, "ray.util", fake_util)
+    monkeypatch.setitem(
+        sys.modules,
+        "ray.util.scheduling_strategies",
+        fake_scheduling,
+    )
+
+    memory = cluster.get_host_memory_info()
+
+    assert memory == {
+        "lab-a": {
+            "total_gb": 32.0,
+            "available_gb": 12.0,
+            "ray_memory_gb": 16.0,
+        }
+    }
+    assert captured["options"]["num_cpus"] == 0
+    strategy = captured["options"]["scheduling_strategy"]
+    assert strategy.node_id == "node-a"
+    assert strategy.soft is False
+    assert "<locals>.probe_node_memory_gb" in captured["remote_function"].__qualname__
 
 
 def test_load_lab_hosts_reads_runner_and_gpu_settings(tmp_path):
