@@ -454,7 +454,9 @@ class SharedMemoryParallelRunner:
         self.parent_conns[0].recv()
         self._recording_folder = replay_folder
         self._recording_t_env = t_env
-        self.logger.info(f"Saving {n_test_replays_save} test episode replays")
+        self.logger.info(
+            f"Saving {n_test_replays_save} test episode replays for {video_prefix}"
+        )
 
     def stop_recording(
         self, t_env: int | None = None, video_prefix: str = "replays"
@@ -521,11 +523,17 @@ def shared_memory_env_worker(remote, env_name, env_args, worker_idx) -> None:
         elif command == "get_stats":
             remote.send(env.get_stats() if hasattr(env, "get_stats") else {})
         elif command == "start_recording":
+            safe_prefix = "".join(
+                character
+                if character.isalnum() or character in ("-", "_")
+                else "_"
+                for character in data["video_prefix"]
+            )
             env = RecordVideoExtended(
                 env=env,
                 video_folder=data["video_folder"],
                 episode_trigger=lambda _: True,
-                name_prefix=data["video_prefix"],
+                name_prefix=safe_prefix,
                 output_formats=["mp4"],
             )
             remote.send("recording")

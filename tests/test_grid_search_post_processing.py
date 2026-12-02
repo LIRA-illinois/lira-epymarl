@@ -422,7 +422,7 @@ def test_exp55_real_three_seed_five_subtask_config():
         config = yaml.safe_load(f)
     with open(
         "submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/"
-        "navigation_branching_two_goals_small_hall.yaml",
+        "navigation_branching_two_goals_small_hall_3_agents.yaml",
         encoding="utf-8",
     ) as f:
         navigation = yaml.safe_load(f)
@@ -450,6 +450,7 @@ def test_exp55_real_three_seed_five_subtask_config():
         [3, 4],
     ]
     assert hierarchical["n_max"] == 5
+    assert hierarchical["n_calibration_episodes"] == 100
     assert hierarchical["epsilon_est"] == 0.01
     assert hierarchical["epsilon_p"] == 0.05
     assert len(navigation["tasks"]) == 5

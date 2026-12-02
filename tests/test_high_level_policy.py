@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 import torch
 from gym_multigrid.envs.mdp import ProjectMDP
 
@@ -57,6 +58,84 @@ def _chain_mdp() -> ProjectMDP:
         goal_states=[2],
         add_post_goal_state=False,
     )
+
+
+def test_project_mdp_render_shows_failure_outcomes_as_non_action_arrows():
+    mdp = ProjectMDP(
+        msg_budget_per_agent=[0, 1],
+        states=[0, 1, 2, 3],
+        transitions=[(0, 1), (0, 2), (1, 3), (2, 3)],
+        initial_state=0,
+        goal_states=[3],
+        add_post_goal_state=False,
+    )
+
+    image = mdp.render(action={"chosen_next_state": 1, "comms_budget": 0})
+
+    assert image.ndim == 3
+    assert mdp.fail_state in mdp.graph
+    assert mdp.graph.nodes[mdp.fail_state]["state_type"] == "fail"
+    assert mdp.graph.has_edge(0, 1)
+    assert mdp.graph.has_edge(0, 2)
+    assert 3 in mdp.graph
+    assert not mdp.graph.has_edge(3, 3)
+    failure_edges = [
+        (source, target, attrs)
+        for source, target, _key, attrs in mdp.graph.edges(keys=True, data=True)
+        if attrs["edge_type"] == "failure"
+    ]
+    assert len(failure_edges) == 3
+    assert {source for source, _target, _attrs in failure_edges} == {0, 1, 2}
+    assert all(target == mdp.fail_state for _source, target, _attrs in failure_edges)
+    assert all("action" not in attrs for _source, _target, attrs in failure_edges)
+    assert all(
+        attrs["edge_type"] == "action"
+        and target != mdp.fail_state
+        and attrs["action"][0] != mdp.fail_state
+        for _source, target, _key, attrs in mdp.graph.edges(keys=True, data=True)
+        if attrs["edge_type"] == "action"
+    )
+    assert any(
+        attrs["edge_type"] == "action" and attrs["action"] == (1, 0)
+        for _source, _target, _key, attrs in mdp.graph.edges(keys=True, data=True)
+    )
+
+
+def test_project_mdp_highlights_failure_outcome_from_failed_state(monkeypatch):
+    mdp = _chain_mdp()
+    render_args = {}
+    monkeypatch.setattr(
+        mdp,
+        "_draw_labeled_multigraph",
+        lambda **kwargs: render_args.update(kwargs),
+    )
+
+    mdp.step(action={}, task_completed=False, project_failed=True)
+    mdp.render(action={"failure_from_state": 0})
+
+    edges = list(mdp.graph.edges(keys=True, data=True))
+    failed_edge_index = next(
+        index
+        for index, (source, target, _key, attrs) in enumerate(edges)
+        if source == 0
+        and target == mdp.fail_state
+        and attrs["edge_type"] == "failure"
+    )
+    other_failure_edge_index = next(
+        index
+        for index, (source, target, _key, attrs) in enumerate(edges)
+        if source == 1
+        and target == mdp.fail_state
+        and attrs["edge_type"] == "failure"
+    )
+    assert render_args["edge_outline_widths"][failed_edge_index] == mdp.edge_widths[
+        "highlight"
+    ]
+    assert render_args["edge_styles"][failed_edge_index] == "solid"
+    assert render_args["edge_outline_widths"][other_failure_edge_index] == mdp.edge_widths[
+        "normal"
+    ]
+    assert render_args["edge_styles"][other_failure_edge_index] == "dashed"
 
 
 def test_transition_probabilities_use_latest_pooled_success_rates():
@@ -276,13 +355,12 @@ def test_mock_success_vs_cost_frontier_writes_single_ours_and_baseline_curves(
     paths = plot_success_vs_cost_frontier(
         frontier,
         str(tmp_path),
-        seed=101,
     )
 
     assert len(paths) == 3
-    assert (tmp_path / "success_vs_cost_seed_101.png").is_file()
-    assert (tmp_path / "success_vs_cost_seed_101.pdf").is_file()
-    saved = pd.read_csv(tmp_path / "success_vs_cost_seed_101.csv")
+    assert (tmp_path / "frontier.png").is_file()
+    assert (tmp_path / "frontier.pdf").is_file()
+    saved = pd.read_csv(tmp_path / "frontier.csv")
     assert list(saved.columns) == [
         "pg",
         "ours_cost",
@@ -294,7 +372,20 @@ def test_mock_success_vs_cost_frontier_writes_single_ours_and_baseline_curves(
 
 def test_success_vs_cost_frontier_hides_policies_below_requested_success(
     tmp_path,
+    monkeypatch,
 ):
+    figures = []
+    original_subplots = plt.subplots
+
+    def capture_subplots(*args, **kwargs):
+        figure, axes = original_subplots(*args, **kwargs)
+        figures.append(figure)
+        return figure, axes
+
+    monkeypatch.setattr(
+        "src.simulation.context_utils.plt.subplots",
+        capture_subplots,
+    )
     frontier = pd.DataFrame.from_records(
         [
             {
@@ -302,6 +393,7 @@ def test_success_vs_cost_frontier_hides_policies_below_requested_success(
                 "ours_cost": 0.0,
                 "baseline_cost": 0.2,
                 "empirical_goal_probability": 0.15,
+                "ours_outcome": "available",
                 "task_greedy_cost": 0.4,
                 "task_greedy_success": 0.149,
                 "comms_greedy_cost": 0.3,
@@ -312,6 +404,7 @@ def test_success_vs_cost_frontier_hides_policies_below_requested_success(
                 "ours_cost": 0.1,
                 "baseline_cost": 0.2,
                 "empirical_goal_probability": 0.54,
+                "ours_outcome": "N/A (infeasible)",
                 "task_greedy_cost": 0.4,
                 "task_greedy_success": 0.54,
                 "comms_greedy_cost": 0.3,
@@ -323,17 +416,50 @@ def test_success_vs_cost_frontier_hides_policies_below_requested_success(
     plot_success_vs_cost_frontier(
         frontier,
         str(tmp_path),
-        seed=101,
         epsilon_p=0.05,
     )
 
-    saved = pd.read_csv(tmp_path / "success_vs_cost_seed_101.csv")
+    saved = pd.read_csv(tmp_path / "frontier.csv")
     assert pd.isna(saved.loc[0, "task_greedy_cost"])
     assert saved.loc[0, "ours_cost"] == 0.0
     assert saved.loc[0, "comms_greedy_cost"] == 0.3
     assert pd.isna(saved.loc[1, "ours_cost"])
+    assert saved.loc[1, "ours_outcome"] == "N/A (infeasible)"
     assert pd.isna(saved.loc[1, "task_greedy_cost"])
     assert saved.loc[1, "comms_greedy_cost"] == 0.3
+    assert any(
+        text.get_text() == "N/A"
+        for text in figures[0].axes[0].texts
+    )
+
+    no_feasible_frontier = pd.DataFrame.from_records(
+        [
+            {
+                "pg": pg,
+                "ours_cost": np.nan,
+                "ours_outcome": "N/A (infeasible)",
+                "baseline_cost": np.nan,
+                "empirical_goal_probability": np.nan,
+                "candidate_count": 0,
+                "task_greedy_cost": 0.4,
+                "task_greedy_success": 0.0,
+                "comms_greedy_cost": 0.3,
+                "comms_greedy_success": 0.0,
+            }
+            for pg in (0.1, 0.4)
+        ]
+    )
+    plot_success_vs_cost_frontier(
+        no_feasible_frontier,
+        str(tmp_path),
+        epsilon_p=0.05,
+    )
+
+    empty_axis = figures[1].axes[0]
+    assert empty_axis.get_xlim()[0] < 0.1
+    assert empty_axis.get_xlim()[1] > 0.4
+    assert empty_axis.get_ylim() == (0.0, 1.0)
+    assert sum(text.get_text() == "N/A" for text in empty_axis.texts) >= 2
 
 
 def test_training_evaluation_metrics_are_logged_per_context():
@@ -873,6 +999,7 @@ def test_navigation_task_with_asynchronous_arrival_transitions_to_fail():
         assert not info["task_completed"]
         assert info["project_failed"]
         assert env.hlmdp.agent.state == env.hlmdp.fail_state
+        assert env._pre_step_hl_actions == {"failure_from_state": 0}
 
         env.reset(options={"hl_task": [0, 1]})
         for _ in range(3):

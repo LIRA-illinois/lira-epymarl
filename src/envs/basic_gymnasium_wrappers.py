@@ -396,9 +396,12 @@ class HLMDPEnvWrapper(gym.Wrapper):
         )
 
         # the HLMDP's step depends on if the task was completed successfully or not and the chosen next state
+        failure_from_state = int(self.hlmdp.agent.state)
         hl_obs, hl_reward, hl_terminated, hl_truncated, hl_info = self.hlmdp.step(
             hl_actions, ll_info["task_completed"], project_failed
         )
+        if project_failed:
+            self._pre_step_hl_actions = {"failure_from_state": failure_from_state}
 
         # Combine rewards: HL rewards for goal transitions + LL rewards
         total_reward = hl_reward + ll_reward

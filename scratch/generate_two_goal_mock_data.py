@@ -332,7 +332,7 @@ def main() -> None:
         default=(
             REPO_ROOT
             / "submodules/gym-multigrid/gym_multigrid/envs/maps/"
-            "team_navigation/navigation_branching_two_goals_small_hall.yaml"
+            "team_navigation/navigation_branching_two_goals_small_hall_3_agents.yaml"
         ),
     )
     parser.add_argument("--n-episodes", type=int, default=500)

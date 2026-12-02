@@ -310,6 +310,10 @@ def test_iterative_synthesis_reports_no_certified_candidate():
             lambda: (_ for _ in ()).throw(RuntimeError("solver failure")),
             CertificateStatus.SEARCH_FAILED,
         ),
+        (
+            lambda: (_ for _ in ()).throw(ValueError("invalid transition data")),
+            CertificateStatus.SEARCH_FAILED,
+        ),
     ],
 )
 def test_iterative_synthesis_distinguishes_search_status(

@@ -23,6 +23,10 @@ def render_navigation_task_frames(
         tasks = navigation_config["tasks"]
         n_agents = source_config.get("env_args.n_agents", env_args.get("n_agents"))
         if n_agents is None:
+            if tasks[0].get("goal_assignment") == "shared_goal_set":
+                raise ValueError(
+                    "Shared-goal navigation configs require env_args.n_agents."
+                )
             n_agents = len(tasks[0]["goal_positions"])
 
         from gym_multigrid.envs.team_navigation import TeamNavigationEnv

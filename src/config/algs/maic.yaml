@@ -29,6 +29,7 @@ hypernet_embed: 64
 
 mac: "maic_mac"
 agent: "maic"
+obs_agent_id: False
 
 # Optional episode-level policy inputs. Subtasks are one-hot encoded in the
 # order listed in subtask_contexts; communication budgets are normalized to [0, 1].

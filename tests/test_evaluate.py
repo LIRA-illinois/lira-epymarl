@@ -1,6 +1,10 @@
 from types import SimpleNamespace
 
-from src.simulation.evaluate import run_eval_episodes
+from src.simulation.evaluate import (
+    collect_context_success_rate,
+    record_context_replays,
+    run_eval_episodes,
+)
 
 
 class _EvaluationRunner:
@@ -82,10 +86,118 @@ def test_saved_replay_recording_uses_selected_episode_prefix():
     assert result["log_stats"]["test_n_episodes"] == 1
     assert runner.recording_calls[0][0] == "start"
     assert runner.recording_calls[0][1]["video_prefix"] == (
-        "replay-task_0-msg_budget_1.00"
+        "replay/task_0/comms_level_1.00"
     )
     assert runner.recording_calls[0][1]["n_test_replays_save"] == 2
     assert runner.recording_calls[-1][0] == "stop"
+
+
+def test_context_success_evaluation_uses_requested_episodes_and_restores_state():
+    class _ContextRunner:
+        def __init__(self):
+            self.batch_size = 2
+            self.env = SimpleNamespace(terminate_on_task_completed=False)
+            self.mac = SimpleNamespace(msg_budget_per_agent=-1)
+            self.test_returns = [3]
+            self.test_stats = {"previous": 1}
+            self.calls = 0
+
+        def run(self, test_mode, return_log_stats, reset_options=None):
+            assert test_mode
+            assert not return_log_stats
+            assert reset_options["msg_budget_per_agent"] == 1
+            assert self.env.terminate_on_task_completed
+            assert self.mac.msg_budget_per_agent == 1
+            self.calls += 1
+            return {
+                "final_infos": [
+                    {"task_completed": self.calls == 1},
+                    {"task_completed": False},
+                ]
+            }
+
+    runner = _ContextRunner()
+    success_rate = collect_context_success_rate(
+        runner,
+        reset_options={"msg_budget_per_agent": 1},
+        communication_capacity=1,
+        n_eval_eps=3,
+    )
+
+    assert success_rate == 1 / 3
+    assert runner.calls == 2
+    assert runner.env.terminate_on_task_completed is False
+    assert runner.mac.msg_budget_per_agent == -1
+    assert runner.test_returns == [3]
+    assert runner.test_stats == {"previous": 1}
+
+
+def test_context_replays_use_checkpoint_context_and_restore_runner_state():
+    class _ReplayRunner:
+        batch_size = 1
+        t_env = 250
+
+        def __init__(self):
+            self.args = SimpleNamespace(save_test_replays=False)
+            self.env = SimpleNamespace(terminate_on_task_completed=False)
+            self.mac = SimpleNamespace(msg_budget_per_agent=-1)
+            self.test_returns = [3]
+            self.test_stats = {"previous": 1}
+            self.recording_calls = []
+            self.run_calls = []
+
+        def start_recording(self, **kwargs):
+            self.recording_calls.append(("start", kwargs))
+
+        def stop_recording(self, **kwargs):
+            self.recording_calls.append(("stop", kwargs))
+
+        def run(self, test_mode, return_log_stats, reset_options=None):
+            assert test_mode
+            assert not return_log_stats
+            assert self.env.terminate_on_task_completed
+            assert self.mac.msg_budget_per_agent == 2
+            self.run_calls.append(reset_options)
+
+    runner = _ReplayRunner()
+    reset_options = {"navigation_init_state_dist": {"states": [[0]], "probs": [1]}}
+
+    record_context_replays(
+        runner,
+        reset_options=reset_options,
+        subtask_edge=(1, 2),
+        communication_capacity=2,
+        n_replays=2,
+        t_env=250,
+    )
+
+    assert len(runner.run_calls) == 2
+    assert runner.recording_calls == [
+        (
+            "start",
+            {
+                "n_test_replays_save": 2,
+                "video_prefix": (
+                    "training-replay/subtask_1_to_2/comms_level_2"
+                ),
+                "t_env": 250,
+            },
+        ),
+        (
+            "stop",
+            {
+                "t_env": 250,
+                "video_prefix": (
+                    "training-replay/subtask_1_to_2/comms_level_2"
+                ),
+            },
+        ),
+    ]
+    assert runner.run_calls == [reset_options, reset_options]
+    assert runner.env.terminate_on_task_completed is False
+    assert runner.mac.msg_budget_per_agent == -1
+    assert runner.test_returns == [3]
+    assert runner.test_stats == {"previous": 1}
 
 
 def test_collect_statewise_calibration_overrides_full_spawn_distribution():

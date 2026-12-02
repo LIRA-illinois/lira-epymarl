@@ -95,12 +95,14 @@ class EpisodeRunner:
             safe_prefix,
         )
         makedirs(replay_dir, exist_ok=True)
-        self.logger.info(f"Saving {n_test_replays_save} test episode replays")
+        self.logger.info(
+            f"Saving {n_test_replays_save} test episode replays for {video_prefix}"
+        )
         self.env = RecordVideoExtended(
             env=self.env,
             video_folder=replay_dir,
             episode_trigger=lambda e: True,
-            name_prefix=video_prefix,
+            name_prefix=safe_prefix,
             output_formats=["mp4"],
         )
 

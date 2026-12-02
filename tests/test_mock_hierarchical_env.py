@@ -68,7 +68,7 @@ def test_two_goal_navigation_mock_success_improves_with_capacity():
         n_comms_values=3,
         navigation_config=(
             "submodules/gym-multigrid/gym_multigrid/envs/maps/"
-            "team_navigation/navigation_branching_two_goals_small_hall.yaml"
+            "team_navigation/navigation_branching_two_goals_small_hall_3_agents.yaml"
         ),
         msg_budget_per_agent=[0.0, 1.0, 2.0],
     )

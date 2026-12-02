@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import torch as th
 
 from src.simulation.hierarchical_types import (
     LowLevelPolicyArtifact,
@@ -10,8 +11,10 @@ from src.simulation.policy_artifacts import (
     find_latest_option_policy_artifact,
     find_option_policy_artifact,
     load_option_policy_artifact,
+    load_option_policy_weights_artifact,
     read_option_policy_manifest,
     save_option_policy_artifact,
+    save_shared_option_policy_weights_artifacts,
 )
 
 
@@ -125,3 +128,33 @@ def test_save_rejects_empty_manifest(tmp_path):
 
     with pytest.raises(ValueError, match="cannot be empty"):
         write_option_policy_manifest(tmp_path, [])
+
+
+def test_shared_policy_artifact_saves_one_weights_file_for_all_settings(tmp_path):
+    first = _artifact(tmp_path, 200)
+    second = LowLevelPolicyArtifact(
+        seed=first.seed,
+        subtask_edge=(1, 2),
+        communication_capacity=first.communication_capacity,
+        initial_state_distribution=StateDistribution.singleton((1, 1)),
+        timestep=first.timestep,
+        checkpoint_path="unused",
+        config_hash=first.config_hash,
+    )
+    expected_weights = {"agent.weight": th.tensor([1.0, 2.0])}
+
+    saved_artifacts = save_shared_option_policy_weights_artifacts(
+        tmp_path,
+        [first, second],
+        expected_weights,
+    )
+
+    assert len({artifact.checkpoint_path for artifact in saved_artifacts}) == 1
+    assert len(list(tmp_path.rglob("weights.th"))) == 1
+    assert len(read_option_policy_manifest(tmp_path, seed=17)) == 2
+    for artifact in saved_artifacts:
+        loaded_weights = load_option_policy_weights_artifact(artifact)
+        assert th.equal(
+            loaded_weights["agent.weight"],
+            expected_weights["agent.weight"],
+        )

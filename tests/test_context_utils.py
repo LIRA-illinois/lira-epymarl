@@ -1,5 +1,5 @@
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 
 from src.simulation.context_utils import (
     evaluation_context_label,
@@ -57,6 +57,30 @@ def test_context_plot_apis_save_metrics_for_all_contexts(tmp_path):
     assert len(combined_image_paths) == 4
     assert all(path.endswith(".png") for path in image_paths)
     assert all(path.endswith(".png") for path in combined_image_paths.values())
+
+
+def test_context_plot_accepts_success_only_checkpoint_data(tmp_path):
+    rows = pd.DataFrame.from_records(
+        [
+            {
+                "hl_task": (0, 1),
+                "msg_budget_per_agent": 0,
+                "t_env": 250,
+                "test_task_completed_mean": 0.6,
+                "test_n_episodes": 10,
+            },
+        ]
+    )
+
+    paths = plot_context_evaluation(
+        rows,
+        str(tmp_path),
+        info_str="Training through t_env=250",
+    )
+
+    assert [path.rsplit("/", 1)[-1] for path in paths] == [
+        "test_task_completed_mean.png"
+    ]
 
 
 def test_task_completion_plot_aggregates_start_states_by_task_and_budget(
@@ -128,15 +152,20 @@ def test_task_completion_plot_aggregates_start_states_by_task_and_budget(
         ]
     )
 
-    paths = plot_task_completion_by_subtask(rows, str(tmp_path))
+    paths = plot_task_completion_by_subtask(
+        rows,
+        str(tmp_path),
+        info_str="Final evaluation at t_env=100",
+    )
 
     assert len(paths) == 3
     assert (
         tmp_path
-        / "test_task_completed_mean_by_subtask_seed_17.png"
+        / "seed_17"
+        / "test_task_completed_mean_by_subtask.png"
     ).is_file()
     summary = pd.read_csv(
-        tmp_path / "test_task_completed_mean_by_subtask_seed_17.csv"
+        tmp_path / "seed_17" / "test_task_completed_mean_by_subtask.csv"
     )
     assert len(summary) == 4
     budget_zero = summary[
@@ -159,6 +188,7 @@ def test_task_completion_plot_aggregates_start_states_by_task_and_budget(
     assert budget_one["start_state_max"] == 0.8
     assert len(figures) == 1
     assert len(figures[0].axes) == 2
+    assert "t_env=100" in figures[0]._suptitle.get_text()
     assert {
         axis.get_title() for axis in figures[0].axes
     } == {"Subtask 0 -> 1", "Subtask 1 -> 2"}
@@ -222,17 +252,12 @@ def test_mixed_initial_distribution_plot_exports_png_pdf_and_csv(tmp_path):
     paths = plot_mixed_initial_distributions(
         rows,
         str(tmp_path),
-        seed=101,
     )
 
     assert len(paths) == 3
-    assert (
-        tmp_path / "mixed_initial_distributions_seed_101_pg_0p65.png"
-    ).is_file()
-    assert (
-        tmp_path / "mixed_initial_distributions_seed_101_pg_0p65.pdf"
-    ).is_file()
-    assert (tmp_path / "mixed_initial_distributions_seed_101.csv").is_file()
+    assert (tmp_path / "pg_0p65.png").is_file()
+    assert (tmp_path / "pg_0p65.pdf").is_file()
+    assert (tmp_path / "distributions.csv").is_file()
 
 
 def test_mixed_initial_distribution_plot_uses_shared_probability_scale(
@@ -261,7 +286,6 @@ def test_mixed_initial_distribution_plot_uses_shared_probability_scale(
     paths = plot_mixed_initial_distributions(
         rows,
         str(tmp_path),
-        seed=101,
     )
 
     assert len(paths) == 7

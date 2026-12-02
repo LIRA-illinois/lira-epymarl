@@ -23,7 +23,6 @@ import pandas as pd
 
 from src.simulation.context_utils import (
     plot_context_evaluation,
-    plot_success_vs_comms_by_subtask,
     plot_success_vs_cost_frontier,
 )
 from src.simulation.hierarchical_calibration import (
@@ -587,10 +586,6 @@ def run_mock_experiment(
             f"{len(params.mock_evaluation_times)} mock evaluation checkpoints"
         ),
     )
-    plot_success_vs_comms_by_subtask(
-        training_df,
-        str(output_dir / "mock_training_plots"),
-    )
     l_setting_count = params.l_setting_count
     outcome_alphabet_size = 1 + len(joint_states)
     m_est = calculate_m_est(
@@ -754,7 +749,6 @@ def run_mock_experiment(
     plot_success_vs_cost_frontier(
         frontier_df,
         str(output_dir / "mock_training_plots"),
-        seed=seed,
     )
 
     candidate_rows = [

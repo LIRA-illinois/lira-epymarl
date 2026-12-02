@@ -13,6 +13,7 @@ from src.simulation.hierarchical_types import (
     OptionSettingKey,
     PolicyScope,
     StateDistribution,
+    canonicalize_joint_position_state,
 )
 
 
@@ -49,6 +50,13 @@ def test_option_setting_key_is_hashable_and_normalized():
     assert key.communication_capacity == 2.0
     assert key.start_state == (1, 2)
     assert len({key}) == 1
+
+
+def test_canonicalize_joint_position_state_removes_only_agent_ordering():
+    assert canonicalize_joint_position_state(
+        ((2, 2), (1, 1))
+    ) == (1, 1, 2, 2)
+    assert canonicalize_joint_position_state((2, 2, 1)) == (2, 2, 1)
 
 
 def test_option_setting_key_rejects_self_loop_and_invalid_capacity():

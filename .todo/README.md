@@ -4,8 +4,8 @@ This tracker is temporary coordination state. Independent and dependent projects
 
 ## Current status
 
-- **Next task:** Verify lab/Ray/Slurm seed isolation and per-context independent/dependent behavior.
-- **In progress:** Scheduler isolation tests and per-context fixture validation.
+- **Next task:** Run the Gymnasium demo with a certified high-level candidate once the low-level policies make one feasible.
+- **In progress:** Gymnasium full-project rollout. Exp55 has trained MAIC weights but no certified candidate for any tested $p_g$. The new fixed-seed mock shortest-path option completed all three project subtasks and produced a video/trace for each; certified-policy execution remains outstanding.
 - **Blocked:** None.
 - **Deferred:** Per-context policies and final cross-seed sensitivity post-processing until shared-context synthesis is stable.
 - **Completed:** Added typed contracts, finite-data calibration/mixing primitives, project propagation, iterative candidate screening core, and resumable option-artifact manifests with focused tests.
@@ -633,3 +633,73 @@ The current goal is to reduce `run.py` further by moving only stateless or coher
 | Ray/lab | Atomic seed run, GPU assignment, rerun isolation |
 | Slurm | One or more atomic seed runs per job; no seed mixing |
 | Final post-processing | Cross-seed sensitivity only after seed completion |
+
+## 21. Gymnasium full-project policy rollout demo
+
+The demo runs a complete project in Gymnasium, either with an already-trained unified policy or a simple mock policy. It is separate from training, calibration, and policy evaluation. The same project controller should later be reusable with a ROS/real-robot adapter.
+
+### Agreed behavior
+
+- Select existing experiment artifacts by artifact root, seed, `$p_g$, and policy context.
+- Sample high-level task and communication decisions from the synthesized probabilities using an explicit rollout RNG seed.
+- Seed Python, NumPy, PyTorch, and the Gymnasium environment from that rollout seed.
+- Use one shared MAIC state dictionary across all simulated agents and project subtasks; the high-level communication budget is supplied as simulator policy context, with no ROS/network transport in the project controller.
+- Offer `--mock-policy` to select a shortest path through the project DAG and use prioritized BFS for each grid-world subtask. An agent stays at its assigned goal until every agent has arrived, then the rollout advances.
+- Offer `--mock-fail-after N` to complete `N` subtasks and then force a mock timeout. The failing subtask takes a configurable number of shortest-path steps without entering its goal before holding `STAY` until the episode limit.
+- Save per-subtask clips with the selected high-level action highlighted in the `ProjectMDP` graph, plus a merged `project_rollout.mp4` and machine-readable project trace.
+- Keep the initial implementation Gymnasium-only; leave the existing heuristic robot-demo runtime intact until a real-robot adapter is implemented.
+
+Run the mock demo without candidate manifests or trained low-level weights:
+
+```bash
+python -m src.simulation.project_rollout \
+  --config /path/to/run-config.yaml \
+  --seed 90440 \
+  --rollout-seed 29 \
+  --output-dir results/project_rollouts/mock-demo \
+  --mock-policy
+```
+
+Show one successful subtask followed by a delayed mock timeout:
+
+```bash
+python -m src.simulation.project_rollout \
+  --config /path/to/run-config.yaml \
+  --seed 90440 \
+  --rollout-seed 29 \
+  --output-dir results/project_rollouts/mock-failure-demo \
+  --mock-policy \
+  --mock-fail-after 1 \
+  --mock-failure-delay-steps 3
+```
+
+### Implementation steps
+
+- [x] Add an optional mock high-level shortest route and low-level shortest-path policy, without requiring candidate or model artifacts.
+- [x] Hold agents at their assigned goals until the full team reaches its goals before advancing to the next project task.
+- [x] Add deterministic mock failure injection after successful subtasks, with a delayed timeout that avoids goal arrival.
+- [x] Resolve the selected certified high-level candidate and report missing or unusable low-level option checkpoints explicitly.
+- [x] Persist one shared MAIC state dictionary per seed and reference it from the option-setting manifest entries.
+- [x] Load that state dictionary once into the shared rollout MAC; use task and communication decisions as policy context instead of switching per-robot models.
+- [x] Add a transport-independent project controller that samples task and communication decisions reproducibly, tracks project state, and chooses the matching low-level policy.
+- [x] Add a Gymnasium adapter that runs the selected low-level policy for each subtask and passes successful terminal states into successor tasks.
+- [x] Add a demo entry point accepting artifact root, seed, `$p_g$, context, rollout seed, and output directory.
+- [x] Record one project-level trace and video output without changing training or evaluation logging.
+- [x] Add focused tests for model save/load, artifact selection, seeded policy choices, complete-project transitions, trace contents, and missing-policy errors.
+- [x] Run repeated Gymnasium smokes with trained MAIC weights and fixed rollout seed 29; initial state, actions, and outcome matched, and the selected checkpoint matched communication capacity 1.0. The manual route failed on its first subtask because exp55 had no certified candidate.
+- [x] Run the mock policy through exp55's full three-subtask project; it reached state 4 and produced three graph-rendered segment videos plus a merged `project_rollout.mp4`. The merged video decodes successfully and includes all three segments.
+- [x] Run exp55 with `--mock-fail-after 1 --mock-failure-delay-steps 3`; the trace records one successful subtask followed by a delayed failure, and the merged video shows the green success edge followed by the red failure transition.
+- [x] Set the selected high-level action on the `HLMDPEnvWrapper` before each subtask's first recorded frame so its `ProjectMDP` graph highlights the chosen task edge and communication capacity. Render one distinct failure-outcome arrow from each actionable state to the failure sink, without treating those arrows as selectable actions; highlight the observed failure transition.
+- [x] Omit absorbing goal self-loops from the rendered action graph so the final task-to-goal action is shown once; preserve the goal node and the MDP's absorbing transition behavior.
+- [x] Verify failed-task rendering records the failed source state and highlights its arrow into the failure sink; other actionable states retain distinct, non-selectable failure-outcome arrows.
+- [x] Record and decode a failure-transition Gymnasium video at `results/project_rollouts/failure_arrow_demo_20261202_v3/failure-transition-demo-episode-0.mp4`; it shows state 0's selected failure arrow highlighted while other possible failure outcomes remain dashed.
+- [x] Verify successful graph-rendered video output with a fixed-seed exp55 smoke: route `0->1->3->4`, three source clips, final project state 4, and a decodable 4.3-second merged video with valid task arrows and the selected action highlighted.
+- [x] Define the adapter contract needed for the later ROS/robot path without adding a ROS dependency.
+
+### Acceptance criteria
+
+- [ ] A selected high-level policy can execute a complete project from root to goal or explicit failure using the matching trained low-level policies.
+- [x] The mock shortest-path policy reaches the project goal and waits for all agents to reach their current goals before advancing.
+- [x] Repeating a Gymnasium rollout with the same rollout seed reproduces the initial state, low-level action trace, and outcome.
+- [ ] Video and trace identify the selected experiment, seed, `$p_g$, context, subtask sequence, communication capacities, and final outcome.
+- [ ] The Gymnasium rollout controller has no ROS dependency, and the later robot adapter can use the same project-policy selection semantics.

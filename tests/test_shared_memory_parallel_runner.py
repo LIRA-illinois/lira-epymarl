@@ -195,6 +195,9 @@ def test_start_recording_isolated_by_task_prefix(tmp_path):
     assert payload["video_folder"].endswith(
         "replays/t_500000/replay-task-3-4-msg-0_00"
     )
+    logger.info.assert_called_once_with(
+        "Saving 2 test episode replays for replay-task-3-4-msg-0.00"
+    )
     assert (tmp_path / "replays" / "t_500000" / "replay-task-3-4-msg-0_00").is_dir()
 
 

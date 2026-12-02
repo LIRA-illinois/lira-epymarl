@@ -542,9 +542,9 @@ def test_selected_calibration_replays_include_each_edge_capacity():
         if call[0] == "start"
     ]
     assert prefixes == [
-        "replay-task-0-1-msg-0.00",
-        "replay-task-0-1-msg-1.00",
-        "replay-task-0-1-msg-2.00",
+        "calibration-replay/subtask_0_to_1/comms_level_0.00",
+        "calibration-replay/subtask_0_to_1/comms_level_1.00",
+        "calibration-replay/subtask_0_to_1/comms_level_2.00",
     ]
 
 
@@ -582,7 +582,7 @@ def test_record_calibration_replays_uses_setting_prefix():
 
     assert recording_calls[0][0] == "start"
     assert recording_calls[0][1]["video_prefix"].startswith(
-        "replay-task-1-2-msg-1.00"
+        "calibration-replay/subtask_1_to_2/comms_level_1.00"
     )
     assert sum(call[0] == "run" for call in recording_calls) == 2
     assert recording_calls[-1][0] == "stop"

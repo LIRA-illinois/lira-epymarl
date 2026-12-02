@@ -134,6 +134,9 @@ def plot_context_evaluation(
 
     if "hl_task" not in df:
         df["hl_task"] = df.get("subtask_idx", "")
+    metrics = [metric for metric in CONTEXT_EVALUATION_METRICS if metric in df]
+    if not metrics:
+        return []
     df["hl_task"] = df["hl_task"].apply(
         lambda value: tuple(value) if isinstance(value, (list, tuple)) else value
     )
@@ -149,7 +152,7 @@ def plot_context_evaluation(
         subtasks = [("all",)]
 
     image_paths = []
-    for metric in CONTEXT_EVALUATION_METRICS:
+    for metric in metrics:
         figure, axes = plt.subplots(
             nrows=len(subtasks),
             ncols=1,
@@ -197,91 +200,22 @@ def plot_context_evaluation(
             axis.legend(title=legend_title, fontsize="small")
 
         axes[-1].set_xlabel("t_env")
-        figure.suptitle(metric)
+        title = f"{metric} ({info_str})" if info_str else metric
+        figure.suptitle(title)
 
-        image_path = join(output_dir, f"comms_eval_{metric}.png")
+        image_path = join(output_dir, f"{metric}.png")
         figure.tight_layout()
         figure.savefig(image_path)
         plt.close(figure)
         image_paths.append(image_path)
 
-    return image_paths
-
-
-def plot_success_vs_comms_by_subtask(
-    data: pd.DataFrame,
-    output_dir: str,
-) -> list[str]:
-    """Plot success vs communication capacity for each seed/subtask panel."""
-    df = data.copy()
-    if "test_task_completed_mean" not in df:
-        raise ValueError("Success-vs-comms data requires test_task_completed_mean.")
-    if "hl_task" not in df:
-        df["hl_task"] = df.get("subtask_idx", "")
-    df["hl_task"] = df["hl_task"].apply(
-        lambda value: tuple(value) if isinstance(value, (list, tuple)) else value
-    )
-    makedirs(output_dir, exist_ok=True)
-
-    seeds = sorted(df["seed"].dropna().unique()) if "seed" in df else [None]
-    image_paths = []
-    for seed in seeds:
-        seed_df = df[df["seed"] == seed].copy() if seed is not None else df.copy()
-        subtasks = sorted(
-            seed_df["hl_task"].dropna().unique(),
-            key=lambda value: str(value),
-        )
-        if not subtasks:
-            continue
-        figure, axes = plt.subplots(
-            nrows=len(subtasks),
-            ncols=1,
-            figsize=(6.4, 3.2 * len(subtasks)),
-            squeeze=False,
-            sharex=True,
-        )
-        axes = axes[:, 0]
-        for axis, subtask in zip(axes, subtasks):
-            subtask_df = seed_df[
-                seed_df["hl_task"].apply(lambda value, target=subtask: value == target)
-            ]
-            checkpoints = sorted(subtask_df["t_env"].dropna().unique())
-            for t_env in checkpoints:
-                checkpoint_df = subtask_df[subtask_df["t_env"] == t_env].sort_values(
-                    "msg_budget_per_agent"
-                )
-                axis.plot(
-                    checkpoint_df["msg_budget_per_agent"],
-                    checkpoint_df["test_task_completed_mean"],
-                    marker="o",
-                    label=f"t_env={int(t_env)}",
-                )
-            axis.set_ylim(-0.05, 1.05)
-            axis.set_ylabel("Success rate")
-            axis.set_title(f"Subtask {subtask}", loc="left")
-            axis.grid(True)
-            axis.legend(fontsize="small")
-        axes[-1].set_xlabel("Communication capacity")
-        figure.suptitle(
-            f"Success vs communication (seed {seed})"
-            if seed is not None
-            else "Success vs communication"
-        )
-        figure.tight_layout()
-        seed_token = f"seed_{seed}" if seed is not None else "seed"
-        image_path = join(
-            output_dir,
-            f"success_vs_comms_{seed_token}.png",
-        )
-        figure.savefig(image_path)
-        plt.close(figure)
-        image_paths.append(image_path)
     return image_paths
 
 
 def plot_task_completion_by_subtask(
     data: pd.DataFrame,
     output_dir: str,
+    info_str: str = "",
 ) -> list[str]:
     """Plot mean final task-completion rates by subtask and budget."""
     required = {
@@ -327,6 +261,12 @@ def plot_task_completion_by_subtask(
     image_paths = []
     for seed in seeds:
         seed_df = df[df["seed"] == seed].copy() if seed is not None else df.copy()
+        seed_output_dir = (
+            join(output_dir, f"seed_{int(seed)}")
+            if seed is not None
+            else output_dir
+        )
+        makedirs(seed_output_dir, exist_ok=True)
         subtasks = sorted(
             seed_df["hl_task"].dropna().unique(),
             key=lambda value: str(value),
@@ -484,24 +424,26 @@ def plot_task_completion_by_subtask(
             axis.grid(axis="y", alpha=0.3)
         for axis in axes.flat[len(subtasks) :]:
             axis.set_visible(False)
-        seed_token = f"seed_{int(seed)}" if seed is not None else "all_seeds"
+        title = "Per-subtask test completion"
+        if info_str:
+            title += f" ({info_str})"
+        title += "; whiskers show start-state min-max"
         figure.suptitle(
-            "Per-subtask test completion "
-            f"({seed_token}; whiskers show start-state min-max)"
+            title
         )
         figure.tight_layout(rect=(0, 0, 1, 0.98))
 
         csv_path = join(
-            output_dir,
-            f"test_task_completed_mean_by_subtask_{seed_token}.csv",
+            seed_output_dir,
+            "test_task_completed_mean_by_subtask.csv",
         )
         png_path = join(
-            output_dir,
-            f"test_task_completed_mean_by_subtask_{seed_token}.png",
+            seed_output_dir,
+            "test_task_completed_mean_by_subtask.png",
         )
         pdf_path = join(
-            output_dir,
-            f"test_task_completed_mean_by_subtask_{seed_token}.pdf",
+            seed_output_dir,
+            "test_task_completed_mean_by_subtask.pdf",
         )
         summary.to_csv(csv_path, index=False)
         figure.savefig(png_path, dpi=300)
@@ -637,7 +579,6 @@ def plot_high_level_environment(axis, source_run, map_name: str) -> None:
 def plot_mixed_initial_distributions(
     data: pd.DataFrame,
     output_dir: str,
-    seed: int | None = None,
 ) -> list[str]:
     """Plot candidate-induced start-state distributions across synthesis iterations."""
     required = {
@@ -657,11 +598,7 @@ def plot_mixed_initial_distributions(
         return []
 
     makedirs(output_dir, exist_ok=True)
-    seed_token = f"seed_{seed}" if seed is not None else "all_seeds"
-    csv_path = join(
-        output_dir,
-        f"mixed_initial_distributions_{seed_token}.csv",
-    )
+    csv_path = join(output_dir, "distributions.csv")
     data = (
         data.groupby(
             ["pg", "iteration", "state", "start_state"],
@@ -796,14 +733,8 @@ def plot_mixed_initial_distributions(
             pad=0.02,
         )
         pg_token = f"{float(pg):.2f}".replace(".", "p")
-        png_path = join(
-            output_dir,
-            f"mixed_initial_distributions_{seed_token}_pg_{pg_token}.png",
-        )
-        pdf_path = join(
-            output_dir,
-            f"mixed_initial_distributions_{seed_token}_pg_{pg_token}.pdf",
-        )
+        png_path = join(output_dir, f"pg_{pg_token}.png")
+        pdf_path = join(output_dir, f"pg_{pg_token}.pdf")
         figure.savefig(png_path, dpi=500)
         figure.savefig(pdf_path)
         plt.close(figure)
@@ -814,7 +745,6 @@ def plot_mixed_initial_distributions(
 def plot_pg_iteration_verification(
     data: pd.DataFrame,
     output_dir: str,
-    seed: int | None = None,
 ) -> list[str]:
     """Plot empirical success and policy cost across synthesis iterations."""
     required = {"pg", "iteration", "empirical_goal_probability", "empirical_cost"}
@@ -826,9 +756,8 @@ def plot_pg_iteration_verification(
         )
 
     makedirs(output_dir, exist_ok=True)
-    seed_token = f"seed_{seed}" if seed is not None else "all_seeds"
     data = data.sort_values(["pg", "iteration"])
-    csv_path = join(output_dir, f"pg_iteration_verification_{seed_token}.csv")
+    csv_path = join(output_dir, "verification.csv")
     data.to_csv(csv_path, index=False)
 
     figure, axes = plt.subplots(
@@ -862,8 +791,8 @@ def plot_pg_iteration_verification(
     axes[1].legend()
     figure.tight_layout()
 
-    png_path = join(output_dir, f"pg_iteration_verification_{seed_token}.png")
-    pdf_path = join(output_dir, f"pg_iteration_verification_{seed_token}.pdf")
+    png_path = join(output_dir, "verification.png")
+    pdf_path = join(output_dir, "verification.pdf")
     figure.savefig(png_path, dpi=500)
     figure.savefig(pdf_path)
     plt.close(figure)
@@ -873,7 +802,6 @@ def plot_pg_iteration_verification(
 def plot_success_vs_cost_frontier(
     data: pd.DataFrame,
     output_dir: str,
-    seed: int | None = None,
     epsilon_p: float = 0.0,
 ) -> list[str]:
     """Plot mission-success versus normalized communication cost."""
@@ -891,23 +819,35 @@ def plot_success_vs_cost_frontier(
     makedirs(output_dir, exist_ok=True)
     frontier = data.sort_values("pg").copy()
     epsilon_p = float(epsilon_p)
+    infeasible_masks = {}
     if "empirical_goal_probability" in frontier:
         ours_feasible = (
             frontier["empirical_goal_probability"]
             >= frontier["pg"] + epsilon_p - 1e-12
         )
-        frontier.loc[~ours_feasible, "ours_cost"] = np.nan
-    for cost_column, success_column in (
-        ("task_greedy_cost", "task_greedy_success"),
-        ("comms_greedy_cost", "comms_greedy_success"),
+    else:
+        ours_feasible = frontier["ours_cost"].notna()
+    infeasible_masks["Ours"] = ~ours_feasible
+    frontier.loc[~ours_feasible, "ours_cost"] = np.nan
+
+    for label, cost_column, success_column in (
+        ("Task Greedy", "task_greedy_cost", "task_greedy_success"),
+        ("Comms Greedy", "comms_greedy_cost", "comms_greedy_success"),
     ):
-        if cost_column in frontier and success_column in frontier:
+        if cost_column not in frontier:
+            continue
+        if success_column in frontier:
             feasible = (
                 frontier[success_column]
                 >= frontier["pg"] + epsilon_p - 1e-12
             )
-            frontier.loc[~feasible, cost_column] = np.nan
-    seed_token = f"seed_{seed}" if seed is not None else "all_seeds"
+        else:
+            feasible = frontier[cost_column].notna()
+        infeasible_masks[label] = ~feasible
+        frontier.loc[~feasible, cost_column] = np.nan
+    infeasible_masks["Fixed Comms. Baseline"] = (
+        frontier["baseline_cost"].isna()
+    )
     image_paths = []
 
     figure, axis = plt.subplots(figsize=(6.4, 4.8))
@@ -953,15 +893,68 @@ def plot_success_vs_cost_frontier(
             alpha=0.9,
             label="Comms Greedy",
         )
+    pg_values = pd.to_numeric(frontier["pg"], errors="coerce").dropna()
+    if not pg_values.empty:
+        pg_min = float(pg_values.min())
+        pg_max = float(pg_values.max())
+        pg_padding = max((pg_max - pg_min) * 0.05, 0.02)
+        axis.set_xlim(pg_min - pg_padding, pg_max + pg_padding)
+    plotted_cost_columns = [
+        column
+        for column in (
+            "baseline_cost",
+            "ours_cost",
+            "task_greedy_cost",
+            "comms_greedy_cost",
+        )
+        if column in frontier
+    ]
+    if not any(frontier[column].notna().any() for column in plotted_cost_columns):
+        axis.set_ylim(0, 1)
+
+    annotation_rows = (
+        ("Fixed Comms. Baseline", "darkorange", 0.035),
+        ("Ours", "black", 0.095),
+        ("Task Greedy", "tab:blue", 0.155),
+        ("Comms Greedy", "tab:green", 0.215),
+    )
+    for label, color, y_position in annotation_rows:
+        mask = infeasible_masks.get(label)
+        if mask is None:
+            continue
+        for pg in frontier.loc[mask, "pg"]:
+            axis.text(
+                float(pg),
+                y_position,
+                "N/A",
+                transform=axis.get_xaxis_transform(),
+                color=color,
+                fontsize=7,
+                ha="center",
+                va="bottom",
+                bbox={
+                    "facecolor": "white",
+                    "edgecolor": "none",
+                    "alpha": 0.8,
+                    "pad": 0.5,
+                },
+            )
     axis.set_xlabel("Mission Success Prob., $p_c$")
     axis.set_ylabel("Communication Cost")
     axis.grid(True)
     axis.legend()
-    figure.tight_layout()
+    figure.text(
+        0.5,
+        0.035,
+        "N/A marks unavailable policies; text color identifies the series.",
+        ha="center",
+        fontsize=8,
+    )
+    figure.subplots_adjust(left=0.13, right=0.98, top=0.96, bottom=0.22)
 
-    png_path = join(output_dir, f"success_vs_cost_{seed_token}.png")
-    pdf_path = join(output_dir, f"success_vs_cost_{seed_token}.pdf")
-    csv_path = join(output_dir, f"success_vs_cost_{seed_token}.csv")
+    png_path = join(output_dir, "frontier.png")
+    pdf_path = join(output_dir, "frontier.pdf")
+    csv_path = join(output_dir, "frontier.csv")
     figure.savefig(png_path, dpi=500)
     figure.savefig(pdf_path)
     plt.close(figure)

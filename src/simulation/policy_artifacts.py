@@ -17,6 +17,8 @@ from src.simulation.hierarchical_types import (
     StateDistribution,
 )
 
+SHARED_CONDITIONAL_POLICY_CONFIG_HASH = "shared-conditional-v1"
+
 
 def _capacity_token(capacity: float) -> str:
     return f"{float(capacity):g}".replace("-", "m").replace(".", "p")
@@ -230,6 +232,83 @@ def save_option_policy_weights_artifact(
         updated.append(saved_artifact)
     write_option_policy_manifest(root, updated)
     return saved_artifact
+
+
+def save_shared_option_policy_weights_artifacts(
+    root: str | Path,
+    artifacts: list[LowLevelPolicyArtifact],
+    weights: Mapping[str, Any],
+) -> tuple[LowLevelPolicyArtifact, ...]:
+    """Save one shared model and register its option-setting manifest entries."""
+    if not artifacts:
+        raise ValueError("A shared option-policy artifact set cannot be empty.")
+
+    seeds = {artifact.seed for artifact in artifacts}
+    timesteps = {artifact.timestep for artifact in artifacts}
+    config_hashes = {artifact.config_hash for artifact in artifacts}
+    if len(seeds) != 1 or len(timesteps) != 1 or len(config_hashes) != 1:
+        raise ValueError(
+            "Shared option-policy artifacts must have one seed, timestep, "
+            "and config hash."
+        )
+    setting_keys = {
+        (
+            artifact.subtask_edge,
+            artifact.communication_capacity,
+            artifact.initial_state_distribution,
+            artifact.config_hash,
+            artifact.timestep,
+        )
+        for artifact in artifacts
+    }
+    if len(setting_keys) != len(artifacts):
+        raise ValueError("Shared option-policy artifacts contain duplicate settings.")
+
+    seed = next(iter(seeds))
+    timestep = next(iter(timesteps))
+    config_hash = next(iter(config_hashes))
+    checkpoint_directory = (
+        Path(root)
+        / "option_library"
+        / f"seed_{seed}"
+        / "shared_policy"
+        / f"config_{config_hash}"
+        / str(timestep)
+    )
+    checkpoint_directory.mkdir(parents=True, exist_ok=True)
+    weights_path = checkpoint_directory / "weights.th"
+    temporary_path = weights_path.with_suffix(".th.tmp")
+    th.save(dict(weights), temporary_path)
+    temporary_path.replace(weights_path)
+
+    saved_artifacts = tuple(
+        replace(artifact, checkpoint_path=str(checkpoint_directory))
+        for artifact in artifacts
+    )
+    existing = list(read_option_policy_manifest(root, seed))
+    replacements = {
+        (
+            artifact.subtask_edge,
+            artifact.communication_capacity,
+            artifact.initial_state_distribution,
+            artifact.config_hash,
+            artifact.timestep,
+        ): artifact
+        for artifact in saved_artifacts
+    }
+    updated = []
+    for existing_artifact in existing:
+        key = (
+            existing_artifact.subtask_edge,
+            existing_artifact.communication_capacity,
+            existing_artifact.initial_state_distribution,
+            existing_artifact.config_hash,
+            existing_artifact.timestep,
+        )
+        updated.append(replacements.pop(key, existing_artifact))
+    updated.extend(replacements.values())
+    write_option_policy_manifest(root, updated)
+    return saved_artifacts
 
 
 def load_option_policy_weights_artifact(

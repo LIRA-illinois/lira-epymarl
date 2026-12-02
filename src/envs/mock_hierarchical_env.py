@@ -134,6 +134,7 @@ class MockHierarchicalEnv(MultiAgentEnv, gym.Env):
         self._active_start_state = (self._active_edge[0], 0)
         self._active_start_state_index = 0
         self._active_goal_options_by_agent = ()
+        self._active_goal_assignment = "per_agent"
         self._state = np.zeros(self.state_shape, dtype=np.float32)
         self._obs = np.zeros((self.n_agents, self.obs_shape), dtype=np.float32)
         self._avail_actions = np.ones(
@@ -229,6 +230,7 @@ class MockHierarchicalEnv(MultiAgentEnv, gym.Env):
                 int(task["from_state"]) == edge[0]
                 and int(task["to_state"]) == edge[1]
             ):
+                self._active_goal_assignment = task.get("goal_assignment", "per_agent")
                 raw_options = task.get("goal_positions")
                 if (
                     raw_options
@@ -246,6 +248,17 @@ class MockHierarchicalEnv(MultiAgentEnv, gym.Env):
                         for agent_options in raw_options
                     )
                 if raw_options:
+                    if self._active_goal_assignment in {
+                        "one_to_one",
+                        "shared_goal_set",
+                    }:
+                        goal_options = tuple(
+                            (int(position[0]), int(position[1]))
+                            for position in raw_options
+                        )
+                        return tuple(
+                            goal_options for _ in range(self.n_agents)
+                        )
                     return tuple(
                         ((int(position[0]), int(position[1])),)
                         for position in raw_options
@@ -260,10 +273,17 @@ class MockHierarchicalEnv(MultiAgentEnv, gym.Env):
                 if len(self._active_start_state) > 1
                 else 0,
             )
-        selected_positions = [
-            self._rng.choice(goal_options)
-            for goal_options in self._active_goal_options_by_agent
-        ]
+        if self._active_goal_assignment == "one_to_one":
+            goal_positions = self._active_goal_options_by_agent[0]
+            selected_positions = [
+                goal_positions[index]
+                for index in self._np_rng.permutation(len(goal_positions))
+            ]
+        else:
+            selected_positions = [
+                self._rng.choice(goal_options)
+                for goal_options in self._active_goal_options_by_agent
+            ]
         return tuple(
             int(value)
             for position in selected_positions

@@ -126,8 +126,8 @@ def test_mock_hierarchical_experiment_writes_ten_point_frontier(tmp_path):
         "comms_greedy_cost",
         "status",
     }
-    assert (plot_dir / "success_vs_cost_seed_17.png").is_file()
-    assert (plot_dir / "success_vs_cost_seed_17.pdf").is_file()
+    assert (plot_dir / "frontier.png").is_file()
+    assert (plot_dir / "frontier.pdf").is_file()
 
 
 def test_parameterized_three_comms_three_subtask_chain(tmp_path):

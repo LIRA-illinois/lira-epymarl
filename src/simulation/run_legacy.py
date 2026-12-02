@@ -2041,12 +2041,14 @@ class Simulation(DependentSubtaskTrainingMixin):
                 "CUDA flag use_cuda was switched OFF automatically because no CUDA devices are available!"
             )
 
-        if config["test_nepisode"] < config["batch_size_run"]:
-            config["test_nepisode"] = config["batch_size_run"]
-        else:
-            config["test_nepisode"] = (
-                config["test_nepisode"] // config["batch_size_run"]
-            ) * config["batch_size_run"]
+        # Context evaluation truncates parallel batches to the requested count.
+        if hierarchical_value is None:
+            if config["test_nepisode"] < config["batch_size_run"]:
+                config["test_nepisode"] = config["batch_size_run"]
+            else:
+                config["test_nepisode"] = (
+                    config["test_nepisode"] // config["batch_size_run"]
+                ) * config["batch_size_run"]
 
         return config
 

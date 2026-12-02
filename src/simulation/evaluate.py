@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from copy import deepcopy
 from types import SimpleNamespace as SN
 
@@ -10,6 +11,7 @@ from .hierarchical_types import (
     CalibrationOutcome,
     CalibrationRow,
     OptionSettingKey,
+    canonicalize_joint_position_state,
 )
 
 
@@ -24,8 +26,10 @@ def run_eval_episodes(
 ):
     """Run n_eval_eps evaluation episodes, optionally recording, and return last result."""
     task_state, msg_budget_per_agent = None, None
+    subtask_edge = None
     if reset_options is not None:
         task_state = reset_options.get("hl_start_state", None)
+        subtask_edge = reset_options.get("hl_task", None)
         msg_budget_per_agent = reset_options.get("msg_budget_per_agent", None)
 
     set_msg_budget_per_agent_for_eval = (
@@ -39,11 +43,13 @@ def run_eval_episodes(
 
     # filename prefix includes task state and comms value when available
     prefix_parts = [video_prefix]
-    if task_state is not None:
+    if subtask_edge is not None:
+        prefix_parts.append(f"subtask_{int(subtask_edge[0])}_to_{int(subtask_edge[1])}")
+    elif task_state is not None:
         prefix_parts.append(f"task_{int(task_state)}")
     if msg_budget_per_agent is not None:
-        prefix_parts.append(f"msg_budget_{msg_budget_per_agent:.2f}")
-    file_name_prefix = "-".join(prefix_parts)
+        prefix_parts.append(f"comms_level_{msg_budget_per_agent}")
+    file_name_prefix = "/".join(prefix_parts)
 
     # Process-backed runners expose environment controls through runner methods.
     if hasattr(runner, "set_env_attr"):
@@ -168,8 +174,9 @@ def record_calibration_replays(
         return
 
     prefix = (
-        f"replay-task-{setting.subtask_edge[0]}-{setting.subtask_edge[1]}"
-        f"-msg-{setting.communication_capacity:.2f}"
+        "replay-calibration/"
+        f"subtask_{setting.subtask_edge[0]}_to_{setting.subtask_edge[1]}/"
+        f"comms_level_{setting.communication_capacity}"
     )
     runner.start_recording(
         n_test_replays_save=n_replays,
@@ -185,6 +192,144 @@ def record_calibration_replays(
             )
     finally:
         runner.stop_recording(t_env=t_env, video_prefix=prefix)
+
+
+@contextmanager
+def _evaluation_runner_context(runner, communication_capacity: float):
+    previous_termination_setting = None
+    restore_termination_setting = False
+    previous_budget = None
+    restore_budget = False
+    mac = getattr(runner, "mac", None)
+    if mac is not None and hasattr(mac, "msg_budget_per_agent"):
+        previous_budget = mac.msg_budget_per_agent
+        restore_budget = True
+
+    test_returns_snapshot = list(getattr(runner, "test_returns", []))
+    test_stats_snapshot = dict(getattr(runner, "test_stats", {}))
+
+    try:
+        if callable(getattr(runner, "get_env_attr", None)) and callable(
+            getattr(runner, "set_env_attr", None)
+        ):
+            previous_termination_setting = runner.get_env_attr(
+                "terminate_on_task_completed"
+            )
+            runner.set_env_attr("terminate_on_task_completed", True)
+            restore_termination_setting = True
+        elif hasattr(getattr(runner, "env", None), "terminate_on_task_completed"):
+            previous_termination_setting = runner.env.terminate_on_task_completed
+            runner.env.terminate_on_task_completed = True
+            restore_termination_setting = True
+
+        if restore_budget:
+            mac.msg_budget_per_agent = communication_capacity
+        yield
+    finally:
+        if hasattr(runner, "test_returns"):
+            runner.test_returns = test_returns_snapshot
+        if hasattr(runner, "test_stats"):
+            runner.test_stats = test_stats_snapshot
+        if restore_budget and mac is not None:
+            mac.msg_budget_per_agent = previous_budget
+        if restore_termination_setting:
+            if callable(getattr(runner, "set_env_attr", None)):
+                runner.set_env_attr(
+                    "terminate_on_task_completed",
+                    previous_termination_setting,
+                )
+            else:
+                runner.env.terminate_on_task_completed = previous_termination_setting
+
+
+def collect_context_success_rate(
+    runner,
+    reset_options: dict,
+    communication_capacity: float,
+    n_eval_eps: int,
+) -> float:
+    """Evaluate one task/budget context over its configured start-state distribution."""
+    if n_eval_eps <= 0:
+        raise ValueError("n_eval_eps must be greater than zero.")
+
+    reset_options = deepcopy(reset_options)
+    batch_size = max(1, int(getattr(runner, "batch_size", 1)))
+    n_calls = -(-n_eval_eps // batch_size)
+    final_infos = []
+
+    with _evaluation_runner_context(runner, communication_capacity):
+        for _ in range(n_calls):
+            result = runner.run(
+                test_mode=True,
+                return_log_stats=False,
+                reset_options=reset_options,
+            )
+            if not isinstance(result, dict):
+                raise TypeError(
+                    "Evaluation runner did not return terminal episode info."
+                )
+            call_infos = result.get("final_infos")
+            if call_infos is None:
+                final_info = result.get("final_info")
+                call_infos = [final_info] if final_info is not None else []
+            for info in call_infos[: n_eval_eps - len(final_infos)]:
+                if info is None:
+                    raise RuntimeError(
+                        "Evaluation runner did not return terminal episode info."
+                    )
+                final_infos.append(info)
+
+    if len(final_infos) != n_eval_eps:
+        raise RuntimeError(
+            f"Evaluation runner returned terminal info for {len(final_infos)} "
+            f"of {n_eval_eps} requested episodes."
+        )
+    return float(
+        sum(bool(info.get("task_completed", False)) for info in final_infos)
+        / n_eval_eps
+    )
+
+
+def record_context_replays(
+    runner,
+    reset_options: dict,
+    subtask_edge: tuple[int, int],
+    communication_capacity: float,
+    n_replays: int,
+    t_env: int | None = None,
+) -> None:
+    """Record required replay episodes for one task/budget context."""
+    if n_replays <= 0:
+        raise ValueError("n_replays must be greater than zero.")
+    if not callable(getattr(runner, "start_recording", None)) or not callable(
+        getattr(runner, "stop_recording", None)
+    ):
+        raise NotImplementedError(
+            "The evaluation runner must support replay recording."
+        )
+
+    if t_env is None:
+        t_env = getattr(runner, "t_env", None)
+    prefix = (
+        "replay-training/"
+        f"subtask_{subtask_edge[0]}_to_{subtask_edge[1]}/"
+        f"comms_level_{communication_capacity}"
+    )
+    with _evaluation_runner_context(runner, communication_capacity):
+        runner.start_recording(
+            n_test_replays_save=n_replays,
+            video_prefix=prefix,
+            t_env=t_env,
+        )
+        try:
+            for _ in range(n_replays):
+                runner.run(
+                    test_mode=True,
+                    return_log_stats=False,
+                    reset_options=deepcopy(reset_options),
+                )
+        finally:
+            runner.stop_recording(t_env=t_env, video_prefix=prefix)
 
 
 def collect_statewise_calibration_row(
@@ -220,32 +365,14 @@ def collect_statewise_calibration_row(
         "probs": [1.0],
     }
 
-    previous_termination_setting = None
-    if hasattr(runner, "get_env_attr"):
-        previous_termination_setting = runner.get_env_attr(
-            "terminate_on_task_completed"
-        )
-        runner.set_env_attr("terminate_on_task_completed", True)
-    elif hasattr(runner, "env") and hasattr(runner.env, "terminate_on_task_completed"):
-        previous_termination_setting = runner.env.terminate_on_task_completed
-        runner.env.terminate_on_task_completed = True
-
-    previous_budget = None
-    mac = getattr(runner, "mac", None)
-    if mac is not None and hasattr(mac, "msg_budget_per_agent"):
-        previous_budget = mac.msg_budget_per_agent
-        mac.msg_budget_per_agent = setting.communication_capacity
-
-    test_returns_snapshot = list(getattr(runner, "test_returns", []))
-    test_stats_snapshot = dict(getattr(runner, "test_stats", {}))
-
     batch_size = max(1, int(getattr(runner, "batch_size", 1)))
     n_calls = -(-n_eval_eps // batch_size)
     outcomes: list[CalibrationOutcome] = []
     n_total = 0
-    n_parallel_episodes = batch_size
-
-    try:
+    with _evaluation_runner_context(
+        runner,
+        setting.communication_capacity,
+    ):
         for call_idx in range(n_calls):
             result = runner.run(
                 test_mode=True,
@@ -267,6 +394,10 @@ def collect_statewise_calibration_row(
                     terminal_state = tuple(
                         np.asarray(info["final_state"]).reshape(-1).tolist()
                     )
+                    if reset_options.get("aggregate_initial_states", False):
+                        terminal_state = canonicalize_joint_position_state(
+                            terminal_state
+                        )
                     outcomes.append(CalibrationOutcome.success(terminal_state))
                 else:
                     outcomes.append(CalibrationOutcome.failure())
@@ -277,23 +408,6 @@ def collect_statewise_calibration_row(
                 reset_options=reset_options,
                 t_env=getattr(runner, "t_env", None),
             )
-    finally:
-        if hasattr(runner, "test_returns"):
-            runner.test_returns = test_returns_snapshot
-        if hasattr(runner, "test_stats"):
-            runner.test_stats = test_stats_snapshot
-        if previous_budget is not None and mac is not None:
-            mac.msg_budget_per_agent = previous_budget
-        if previous_termination_setting is not None:
-            if hasattr(runner, "set_env_attr"):
-                runner.set_env_attr(
-                    "terminate_on_task_completed",
-                    previous_termination_setting,
-                )
-            elif hasattr(runner, "env") and hasattr(
-                runner.env, "terminate_on_task_completed"
-            ):
-                runner.env.terminate_on_task_completed = previous_termination_setting
 
     if n_total != n_eval_eps:
         raise RuntimeError(
@@ -360,7 +474,10 @@ def collect_successful_final_state_dist(
                 n_total += 1
                 if info.get("task_completed", False):
                     n_success += 1
-                    successful_final_states.append(tuple(info["final_state"]))
+                    final_state = tuple(info["final_state"])
+                    if reset_options.get("aggregate_initial_states", False):
+                        final_state = canonicalize_joint_position_state(final_state)
+                    successful_final_states.append(final_state)
     finally:
         if hasattr(runner, "test_returns"):
             runner.test_returns = test_returns_snapshot

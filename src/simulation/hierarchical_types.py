@@ -46,6 +46,39 @@ def normalize_state(value: object) -> StateVector:
     return (repr(value),)
 
 
+def canonicalize_joint_position_state(value: object) -> StateVector:
+    """Canonicalize a joint position state under interchangeable agent labels."""
+    state = normalize_state(value)
+    if (
+        state
+        and all(
+            isinstance(position, tuple)
+            and len(position) == 2
+            and all(isinstance(coordinate, (int, float)) for coordinate in position)
+            for position in state
+        )
+    ):
+        positions = state
+    elif len(state) != 0 and len(state) % 2 == 0:
+        positions = tuple(
+            (state[index], state[index + 1])
+            for index in range(0, len(state), 2)
+        )
+    else:
+        return state
+    if not all(
+        isinstance(coordinate, (int, float))
+        for position in positions
+        for coordinate in position
+    ):
+        return state
+    return tuple(
+        coordinate
+        for position in sorted(positions)
+        for coordinate in position
+    )
+
+
 @dataclass(frozen=True)
 class StateDistribution:
     """A finite distribution over physical states."""

@@ -253,12 +253,10 @@ class GridSearch(object):
         for scenario_index, scenario in enumerate(scenarios):
             unified_config = extract_unified_hierarchical_config(scenario)
             if unified_config is not None:
-                unified_scenarios.append(
-                    (
-                        scenario_names[scenario_index],
-                        unified_config,
-                    )
-                )
+                unified_scenarios.append((
+                    scenario_names[scenario_index],
+                    unified_config,
+                ))
         if unified_scenarios:
             aggregated_paths = {}
             for scenario_name, _ in unified_scenarios:
@@ -765,7 +763,7 @@ class GridSearch(object):
         run_setups: pd.DataFrame,
         parameters_to_print: list[str],
     ) -> None:
-        """Print a compact summary and save an Obsidian note."""
+        """Print a compact summary and save a markdown note."""
         scenario_ids = run_setups["scenario"].drop_duplicates().tolist()
         seeds = [int(seed) for seed in run_setups["seed"].drop_duplicates()]
         time_id = str(run_setups["time_id"].iloc[0])
@@ -810,7 +808,7 @@ class GridSearch(object):
             "- Experiment purpose: [fill in]",
             "",
             "- Copy the param table + seeds printed by grid_search_experiment.py",
-            f"  - **Run ID:** `{time_id}`",
+            f"  - **time_id:** `{time_id}`",
             f"  - **Computer:** {self.args.computer}",
             f"  - **Scenarios:** {n_scenarios}",
             f"  - **Seeds:** {', '.join(map(str, seeds))}",
@@ -825,46 +823,44 @@ class GridSearch(object):
             )
         else:
             note_lines.append("| No scenario parameters varied. | |")
-        note_lines.extend(
-            [
-                "",
-                "#### Experiment running checklist",
-                "",
-                "- Give this experiment a unique name",
-                "- Fill out LIRA lab computer schedule for used resources",
-                "",
-                "- [LIRA lab computer schedule](https://docs.google.com/spreadsheets/d/1MwynWJxu7eEhMX8H99Uam99t2Vd3qkCR0O3_40rfrR8/edit?gid=0#gid=0)",
-                "- Code cleanup + computer setup",
-                "",
-                "- Make sure all trace() functions are deleted or commented out in your code",
-                "- Try manually running a single command from the experiment text file to make sure everything is working",
-                "- Push the code to git w/ exp name in the message",
-                "",
-                "- so you can find the exact code used to run this experiment later if needed",
-                "- Kick off experiment",
-                "",
-                "### Results",
-                "",
-                "- Wandb report link (if analyzed online)",
-                "- Basic summary of results including observations, data supporting those observations, questions those observations bring up, and any notes on follow-up experiments",
-                "",
-                "- Common things to include are training curves, gifs of agent performance, and other plots you may make with your experiment analysis code",
-                "",
-                "### TODOs for future experiments",
-            ]
-        )
+        note_lines.extend([
+            "",
+            "#### Experiment running checklist",
+            "",
+            "- Give this experiment a unique name",
+            "- Fill out LIRA lab computer schedule for used resources",
+            "",
+            "- [LIRA lab computer schedule](https://docs.google.com/spreadsheets/d/1MwynWJxu7eEhMX8H99Uam99t2Vd3qkCR0O3_40rfrR8/edit?gid=0#gid=0)",
+            "- Code cleanup + computer setup",
+            "",
+            "- Make sure all trace() functions are deleted or commented out in your code",
+            "- Try manually running a single command from the experiment text file to make sure everything is working",
+            "- Push the code to git w/ exp name in the message",
+            "",
+            "- so you can find the exact code used to run this experiment later if needed",
+            "- Kick off experiment",
+            "",
+            "### Results",
+            "",
+            "- Wandb report link (if analyzed online)",
+            "- Basic summary of results including observations, data supporting those observations, questions those observations bring up, and any notes on follow-up experiments",
+            "",
+            "- Common things to include are training curves, gifs of agent performance, and other plots you may make with your experiment analysis code",
+            "",
+            "### TODOs for future experiments",
+        ])
         with open(summary_path, "w", encoding="utf8") as summary_file:
             summary_file.write("\n".join(note_lines) + "\n")
 
         print(f"Experiment {self.args.experiment} ({self.args.computer})")
         print(f"- Run ID: {time_id}")
-        print(f"- {n_scenarios} scenarios x {n_seeds} seeds = {n_runs} runs")
+        print(f"- {n_runs} runs: {n_scenarios} scenarios x {n_seeds} seeds")
         print(f"- Seeds: {', '.join(map(str, seeds))}")
         if sweep_summary:
             print("- Sweep:")
             for parameter, values in sweep_summary:
                 print(f"    {parameter}: {values}")
-        print(f"- Obsidian summary: {summary_path}")
+        print(f"- Markdown summary: {summary_path}")
 
         if getattr(self.args, "print_scenarios", False):
             self._print_scenario_table(scenarios, scenario_ids, parameters_to_print)

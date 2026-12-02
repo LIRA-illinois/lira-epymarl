@@ -30,12 +30,14 @@ def build_comparison(
     exp50_root: Path,
     exp51_root: Path,
 ) -> pd.DataFrame:
-    sequential = load_training_csv(
-        exp50_root / "real_training_eval_seed_101.csv"
-    )
-    parallel = load_training_csv(
-        exp51_root / "real_training_eval_seed_101.csv"
-    )
+    def context_evaluation_csv(root: Path) -> Path:
+        current_path = root / "final_context_evaluation_seed_101.csv"
+        if current_path.is_file():
+            return current_path
+        return root / "real_training_eval_seed_101.csv"
+
+    sequential = load_training_csv(context_evaluation_csv(exp50_root))
+    parallel = load_training_csv(context_evaluation_csv(exp51_root))
     sequential["low_level_run"] = "exp50_batch1"
     parallel["low_level_run"] = "exp51_batch10"
     return pd.concat([sequential, parallel], ignore_index=True)

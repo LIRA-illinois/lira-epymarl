@@ -40,6 +40,7 @@ hypernet_embed: 64
 
 mac: "maic_mac"
 agent: "maic"
+obs_agent_id: False
 
 latent_dim: 8
 attention_dim: 32

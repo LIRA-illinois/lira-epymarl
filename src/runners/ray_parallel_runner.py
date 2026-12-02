@@ -694,7 +694,9 @@ class RayParallelRunner:
             )
         )
         self._recording_active = True
-        self.logger.info(f"Saving {n_test_replays_save} test episode replays")
+        self.logger.info(
+            f"Saving {n_test_replays_save} test episode replays for {video_prefix}"
+        )
 
     def stop_recording(
         self, t_env: int | None = None, video_prefix: str = "replays"

@@ -12,24 +12,29 @@ import numpy as np
 import pandas as pd
 import torch as th
 import yaml
+from gym_multigrid.utils.subtasks import (
+    expand_grouped_shared_position_options,
+    expand_independent_position_options,
+    expand_shared_position_options,
+)
 
 from src.simulation.build import build_sim
 from src.simulation.context_utils import (
     plot_context_evaluation,
     plot_mixed_initial_distributions,
     plot_pg_iteration_verification,
-    plot_task_completion_by_subtask,
-    plot_success_vs_comms_by_subtask,
     plot_success_vs_cost_frontier,
+    plot_task_completion_by_subtask,
 )
 from src.simulation.evaluate import (
+    collect_context_success_rate,
     collect_statewise_calibration_row,
     record_calibration_replays,
+    record_context_replays,
 )
 from src.simulation.hierarchical_calibration import (
     build_calibration_report_row,
     calculate_m_est,
-    enumerate_statewise_settings,
     greedy_project_baselines,
     propagate_initial_state_distributions,
     read_calibration_manifest,
@@ -51,11 +56,14 @@ from src.simulation.hierarchical_types import (
     LowLevelPolicyArtifact,
     OptionSettingKey,
     StateDistribution,
+    canonicalize_joint_position_state,
 )
 from src.simulation.policy_artifacts import (
-    read_option_policy_manifest,
+    SHARED_CONDITIONAL_POLICY_CONFIG_HASH,
     load_option_policy_weights_artifact,
+    read_option_policy_manifest,
     save_option_policy_weights_artifact,
+    save_shared_option_policy_weights_artifacts,
 )
 
 
@@ -77,17 +85,45 @@ def _navigation_reset_options(
     with open(navigation_config_path, "r", encoding="utf-8") as config_file:
         navigation_config = yaml.safe_load(config_file) or {}
     tasks = navigation_config.get("tasks", [])
+    exchangeable_agents = bool(navigation_config.get("exchangeable_agents", False))
     for task in tasks:
         if (
             int(task.get("from_state", -1)) == edge[0]
             and int(task.get("to_state", -1)) == edge[1]
         ):
             init_state_dist = task.get("init_state_dist")
-            if isinstance(init_state_dist, dict) and init_state_dist.get("states"):
+            if init_state_dist is None and task.get("init_state_options") is not None:
+                states = expand_independent_position_options(
+                    task["init_state_options"]
+                )
+                probs = [1.0 / len(states)] * len(states)
+            elif (
+                init_state_dist is None
+                and task.get("shared_init_state_options") is not None
+            ):
+                states = expand_shared_position_options(
+                    task["shared_init_state_options"],
+                    int(navigation_config.get("n_agents", 0)),
+                )
+                probs = [1.0 / len(states)] * len(states)
+            elif (
+                init_state_dist is None
+                and task.get("shared_init_state_groups") is not None
+            ):
+                states = expand_grouped_shared_position_options(
+                    task["shared_init_state_groups"],
+                    int(navigation_config.get("n_agents", 0)),
+                )
+                probs = [1.0 / len(states)] * len(states)
+            elif isinstance(init_state_dist, dict) and init_state_dist.get("states"):
                 states = init_state_dist["states"]
                 probs = init_state_dist.get("probs")
                 if probs is None:
                     probs = [1.0 / len(states)] * len(states)
+            else:
+                states = None
+                probs = None
+            if states is not None:
                 if len(states) != len(probs):
                     raise ValueError(
                         f"Navigation init-state distribution for {edge} "
@@ -110,12 +146,22 @@ def _navigation_reset_options(
                         "states": normalized_states,
                         "probs": [float(prob) for prob in probs],
                     },
+                    "aggregate_initial_states": bool(
+                        task.get("exchangeable_agents", exchangeable_agents)
+                    ),
                     "msg_budget_per_agent": round(float(capacity)),
                 }
             predecessor_goals = []
+            aggregate_initial_states = exchangeable_agents
             for predecessor in tasks:
                 if int(predecessor.get("to_state", -1)) == edge[0]:
                     goal_positions = predecessor.get("goal_positions")
+                    aggregate_initial_states = bool(
+                        predecessor.get(
+                            "exchangeable_agents",
+                            exchangeable_agents,
+                        )
+                    )
                     if goal_positions:
                         predecessor_goals = [
                             [int(position[0]), int(position[1])]
@@ -131,6 +177,7 @@ def _navigation_reset_options(
                         "states": [predecessor_goals],
                         "probs": [1.0],
                     },
+                    "aggregate_initial_states": aggregate_initial_states,
                     "msg_budget_per_agent": round(float(capacity)),
                 }
     raise ValueError(
@@ -146,6 +193,10 @@ def _flatten_navigation_states(reset_options: dict) -> tuple[tuple, ...]:
     for joint_state in states:
         values = np.asarray(joint_state).reshape(-1).tolist()
         flattened.append(tuple(int(value) for value in values))
+    if reset_options.get("aggregate_initial_states", False):
+        flattened = [
+            canonicalize_joint_position_state(state) for state in flattened
+        ]
     unique = tuple(dict.fromkeys(flattened))
     if not unique:
         raise ValueError(
@@ -165,7 +216,9 @@ def _candidate_mixed_distribution_rows(
     rows = []
     for candidate in candidates:
         induced = getattr(candidate, "induced_initial_state_distributions", {}) or {}
-        for state, distribution in sorted(induced.items(), key=lambda item: str(item[0])):
+        for state, distribution in sorted(
+            induced.items(), key=lambda item: str(item[0])
+        ):
             if distribution is None:
                 continue
             for start_state, probability in zip(
@@ -173,19 +226,34 @@ def _candidate_mixed_distribution_rows(
                 distribution.probabilities,
                 strict=True,
             ):
-                rows.append(
-                    {
-                        "seed": seed,
-                        "pg": pg,
-                        "context_id": context_id,
-                        "iteration": candidate.iteration,
-                        "status": candidate.status.value,
-                        "state": int(state),
-                        "start_state": repr(tuple(start_state)),
-                        "probability": float(probability),
-                    }
-                )
+                rows.append({
+                    "seed": seed,
+                    "pg": pg,
+                    "context_id": context_id,
+                    "iteration": candidate.iteration,
+                    "status": candidate.status.value,
+                    "state": int(state),
+                    "start_state": repr(tuple(start_state)),
+                    "probability": float(probability),
+                })
     return rows
+
+
+def _ours_outcome_label(
+    goal_probability: float | None,
+    pg: float,
+    epsilon_p: float,
+    search_status: str,
+) -> str:
+    if goal_probability is not None:
+        if np.isfinite(goal_probability) and goal_probability >= pg + epsilon_p - 1e-12:
+            return "available"
+        return "N/A (infeasible)"
+    if search_status == "infeasible":
+        return "N/A (infeasible)"
+    if search_status == "search_failed":
+        return "N/A (search failed)"
+    return "N/A (no candidate)"
 
 
 def _log_wandb_table(logger, key: str, value: pd.DataFrame, t_env: int) -> None:
@@ -333,9 +401,7 @@ def _policy_choices(
         task_rows = policy.task_policy.loc[
             policy.task_policy["state"] == state
         ].to_dict(orient="records")
-    outgoing = [
-        edge for edge in task_edges if edge[0] == state
-    ]
+    outgoing = [edge for edge in task_edges if edge[0] == state]
     if task_rows:
         choices = []
         probabilities = []
@@ -350,9 +416,7 @@ def _policy_choices(
         total = sum(probabilities)
         if total > 0.0:
             probabilities = [probability / total for probability in probabilities]
-            edge = outgoing[
-                int(rng.choice(len(outgoing), p=probabilities))
-            ]
+            edge = outgoing[int(rng.choice(len(outgoing), p=probabilities))]
         else:
             edge = outgoing[0] if outgoing else task_edges[0]
     else:
@@ -365,9 +429,7 @@ def _policy_choices(
             & (policy.comms_budget_policy["next_state"] == edge[1])
         ].to_dict(orient="records")
         if capacity_rows:
-            choices = [
-                float(row["msg_budget_per_agent"]) for row in capacity_rows
-            ]
+            choices = [float(row["msg_budget_per_agent"]) for row in capacity_rows]
             probabilities = [
                 max(0.0, float(row.get("action_probability", 0.0)))
                 for row in capacity_rows
@@ -375,9 +437,7 @@ def _policy_choices(
             total = sum(probabilities)
             if total > 0.0:
                 probabilities = [probability / total for probability in probabilities]
-                capacity = choices[
-                    int(rng.choice(len(choices), p=probabilities))
-                ]
+                capacity = choices[int(rng.choice(len(choices), p=probabilities))]
     return edge, float(capacity)
 
 
@@ -395,9 +455,7 @@ def _evaluate_mock_candidate_held_out(
     n_episodes: int,
 ) -> tuple[list[HeldOutResult], list[dict]]:
     """Produce exact-key mock held-out episodes for one candidate."""
-    rng = np.random.default_rng(
-        seed * 1_000_000 + round(pg * 1_000)
-    )
+    rng = np.random.default_rng(seed * 1_000_000 + round(pg * 1_000))
     context_id = f"{context_id}-pg-{pg:.2f}"
     episode_results = []
     summary_rows = []
@@ -430,9 +488,7 @@ def _evaluate_mock_candidate_held_out(
                 )
             )
             if start_candidates:
-                start_state = start_candidates[
-                    int(rng.integers(len(start_candidates)))
-                ]
+                start_state = start_candidates[int(rng.integers(len(start_candidates)))]
             else:
                 start_state = (state, 0)
             row = next(
@@ -450,9 +506,7 @@ def _evaluate_mock_candidate_held_out(
             )
             if row is None:
                 project_success = False
-                visited.append(
-                    (edge, capacity, start_state, False, None)
-                )
+                visited.append((edge, capacity, start_state, False, None))
                 break
             succeeded = bool(rng.random() < row.success_rate)
             terminal_state = None
@@ -467,9 +521,7 @@ def _evaluate_mock_candidate_held_out(
                     )
                     terminal_state = terminal_distribution.states[terminal_index]
                     state = edge[1]
-            visited.append(
-                (edge, capacity, start_state, succeeded, terminal_state)
-            )
+            visited.append((edge, capacity, start_state, succeeded, terminal_state))
             if not succeeded:
                 break
 
@@ -510,26 +562,21 @@ def _evaluate_mock_candidate_held_out(
         exact_summaries.setdefault(key, []).append(result)
     for key, exact_results in exact_summaries.items():
         summary = summarize_held_out_results(tuple(exact_results))
-        summary_rows.append(
-            {
-                "seed": summary.row_key.low_level_seed,
-                "pg": pg,
-                "context_id": summary.row_key.context_id,
-                "edge": list(summary.row_key.subtask_edge),
-                "communication_capacity": summary.row_key.communication_capacity,
-                "start_state": list(summary.row_key.start_state),
-                "n_episodes": summary.n_episodes,
-                "project_success_probability": (
-                    summary.project_success_probability
-                ),
-                "mean_communication_cost": summary.mean_communication_cost,
-                "successful_terminal_states": (
-                    [list(state) for state in (
-                        summary.successful_terminal_state_distribution.states
-                    )]
-                ),
-            }
-        )
+        summary_rows.append({
+            "seed": summary.row_key.low_level_seed,
+            "pg": pg,
+            "context_id": summary.row_key.context_id,
+            "edge": list(summary.row_key.subtask_edge),
+            "communication_capacity": summary.row_key.communication_capacity,
+            "start_state": list(summary.row_key.start_state),
+            "n_episodes": summary.n_episodes,
+            "project_success_probability": (summary.project_success_probability),
+            "mean_communication_cost": summary.mean_communication_cost,
+            "successful_terminal_states": ([
+                list(state)
+                for state in (summary.successful_terminal_state_distribution.states)
+            ]),
+        })
     return episode_results, summary_rows
 
 
@@ -549,9 +596,7 @@ def _evaluate_real_candidate_held_out(
     n_episodes: int,
 ) -> tuple[list[HeldOutResult], list[dict]]:
     """Produce exact-key held-out rows for a real candidate where possible."""
-    rng = np.random.default_rng(
-        seed * 1_000_000 + round(pg * 1_000)
-    )
+    rng = np.random.default_rng(seed * 1_000_000 + round(pg * 1_000))
     context_id = f"{context_id}-pg-{pg:.2f}"
     episode_results = []
     summary_rows = []
@@ -583,9 +628,7 @@ def _evaluate_real_candidate_held_out(
                 edge,
                 capacity,
             )
-            start_state = _flatten_navigation_states(
-                edge_reset_options
-            )[0]
+            start_state = _flatten_navigation_states(edge_reset_options)[0]
             setting = OptionSettingKey(
                 subtask_edge=edge,
                 communication_capacity=capacity,
@@ -593,15 +636,13 @@ def _evaluate_real_candidate_held_out(
             )
             row = held_out_by_setting.get(setting)
             if can_collect:
-                weights = policy_bank.get(
-                    (
-                        edge[0],
-                        edge[1],
-                        float(capacity),
-                        start_state,
-                        seed,
-                    )
-                )
+                weights = policy_bank.get((
+                    edge[0],
+                    edge[1],
+                    float(capacity),
+                    start_state,
+                    seed,
+                ))
                 if weights is not None and mac is not None:
                     agent = getattr(mac, "agent", None)
                     if agent is not None and hasattr(agent, "load_state_dict"):
@@ -647,9 +688,7 @@ def _evaluate_real_candidate_held_out(
             terminal_state = outcome.terminal_state
             if succeeded and terminal_state is not None:
                 state = edge[1]
-            visited.append(
-                (edge, capacity, start_state, succeeded, terminal_state)
-            )
+            visited.append((edge, capacity, start_state, succeeded, terminal_state))
             if not succeeded:
                 break
 
@@ -668,9 +707,7 @@ def _evaluate_real_candidate_held_out(
                 row_key=row_key,
                 project_success=project_success,
                 communication_cost=capacity,
-                successful_terminal_state=(
-                    terminal_state if succeeded else None
-                ),
+                successful_terminal_state=(terminal_state if succeeded else None),
             )
             episode_results.append(result)
 
@@ -687,29 +724,21 @@ def _evaluate_real_candidate_held_out(
         exact_summaries.setdefault(key, []).append(result)
     for exact_results in exact_summaries.values():
         summary = summarize_held_out_results(tuple(exact_results))
-        summary_rows.append(
-            {
-                "seed": summary.row_key.low_level_seed,
-                "pg": pg,
-                "context_id": summary.row_key.context_id,
-                "edge": list(summary.row_key.subtask_edge),
-                "communication_capacity": summary.row_key.communication_capacity,
-                "start_state": list(summary.row_key.start_state),
-                "n_episodes": summary.n_episodes,
-                "project_success_probability": (
-                    summary.project_success_probability
-                ),
-                "mean_communication_cost": summary.mean_communication_cost,
-                "successful_terminal_states": (
-                    [
-                        list(state)
-                        for state in (
-                            summary.successful_terminal_state_distribution.states
-                        )
-                    ]
-                ),
-            }
-        )
+        summary_rows.append({
+            "seed": summary.row_key.low_level_seed,
+            "pg": pg,
+            "context_id": summary.row_key.context_id,
+            "edge": list(summary.row_key.subtask_edge),
+            "communication_capacity": summary.row_key.communication_capacity,
+            "start_state": list(summary.row_key.start_state),
+            "n_episodes": summary.n_episodes,
+            "project_success_probability": (summary.project_success_probability),
+            "mean_communication_cost": summary.mean_communication_cost,
+            "successful_terminal_states": ([
+                list(state)
+                for state in (summary.successful_terminal_state_distribution.states)
+            ]),
+        })
     return episode_results, summary_rows
 
 
@@ -832,9 +861,7 @@ def run_mock_seed(
                         record_replays=False,
                     )
                     calibration_rows.append(row)
-                    initial_distribution = StateDistribution.singleton(
-                        start_state
-                    )
+                    initial_distribution = StateDistribution.singleton(start_state)
                     mock_artifact = LowLevelPolicyArtifact(
                         seed=policy_seed,
                         subtask_edge=edge,
@@ -854,21 +881,19 @@ def run_mock_seed(
                             )
                         },
                     )
-                    eval_rows.append(
-                        {
-                            "seed": policy_seed,
-                            "hl_task": list(edge),
-                            "hl_start_state": edge[0],
-                            "start_state": list(start_state),
-                            "msg_budget_per_agent": capacity,
-                            "test_task_completed_mean": row.success_rate,
-                            "test_n_episodes": len(row.outcomes),
-                            "test_return_mean": 0.0,
-                            "test_return_std": 0.0,
-                            "test_ep_length_mean": 1.0,
-                            "t_env": simulation.runner.t_env,
-                        }
-                    )
+                    eval_rows.append({
+                        "seed": policy_seed,
+                        "hl_task": list(edge),
+                        "hl_start_state": edge[0],
+                        "start_state": list(start_state),
+                        "msg_budget_per_agent": capacity,
+                        "test_task_completed_mean": row.success_rate,
+                        "test_n_episodes": len(row.outcomes),
+                        "test_return_mean": 0.0,
+                        "test_return_std": 0.0,
+                        "test_ep_length_mean": 1.0,
+                        "t_env": simulation.runner.t_env,
+                    })
 
         save_calibration_manifest(
             artifact_root,
@@ -912,9 +937,7 @@ def run_mock_seed(
             policy_seed,
         )
         expected_mock_artifacts = sum(
-            1
-            for row in calibration_rows
-            if row.seed == policy_seed
+            1 for row in calibration_rows if row.seed == policy_seed
         )
         if len(loaded_option_artifacts) != expected_mock_artifacts:
             raise RuntimeError(
@@ -950,10 +973,7 @@ def run_mock_seed(
                             0.42
                             + 0.10 * (edge_index / max(1, len(task_edges) - 1))
                             + 0.18 * (capacity_index / max(1, len(capacities) - 1))
-                            - 0.02 * (
-                                start_index
-                                / max(1, len(start_states) - 1)
-                            )
+                            - 0.02 * (start_index / max(1, len(start_states) - 1))
                         )
                         rng = np.random.default_rng(
                             policy_seed * 100_000
@@ -967,54 +987,40 @@ def run_mock_seed(
                             + progress * (0.96 - base_success)
                             + float(rng.normal(0.0, 0.015))
                         )
-                        learning_success = float(
-                            np.clip(learning_success, 0.05, 0.98)
-                        )
-                        mock_training_rows.append(
-                            {
-                                "seed": policy_seed,
-                                "hl_task": list(edge),
-                                "hl_start_state": edge[0],
-                                "start_state": list(start_state),
-                                "msg_budget_per_agent": capacity,
-                                "test_task_completed_mean": learning_success,
-                                "test_n_episodes": 20,
-                                "test_return_mean": learning_success,
-                                "test_return_std": max(
-                                    0.005,
-                                    float(rng.normal(0.02, 0.005)),
-                                ),
-                                "test_ep_length_mean": 1.0,
-                                "t_env": int(t_env),
-                            }
-                        )
+                        learning_success = float(np.clip(learning_success, 0.05, 0.98))
+                        mock_training_rows.append({
+                            "seed": policy_seed,
+                            "hl_task": list(edge),
+                            "hl_start_state": edge[0],
+                            "start_state": list(start_state),
+                            "msg_budget_per_agent": capacity,
+                            "test_task_completed_mean": learning_success,
+                            "test_n_episodes": 20,
+                            "test_return_mean": learning_success,
+                            "test_return_std": max(
+                                0.005,
+                                float(rng.normal(0.02, 0.005)),
+                            ),
+                            "test_ep_length_mean": 1.0,
+                            "t_env": int(t_env),
+                        })
 
         training_df = pd.DataFrame.from_records(mock_training_rows)
         training_df.to_csv(
             join(artifact_root, f"mock_training_eval_seed_{policy_seed}.csv"),
             index=False,
         )
-        training_plot_dir = join(plot_dir, "training")
+        seed_plot_dir = join(plot_dir, f"seed_{policy_seed}")
+        training_plot_dir = join(seed_plot_dir, "training")
         training_plot_paths = plot_context_evaluation(
             training_df,
             training_plot_dir,
-            info_str="",
-        )
-        comms_plot_paths = plot_success_vs_comms_by_subtask(
-            training_df,
-            join(artifact_root, "comms_eval"),
         )
         _log_wandb_plot_paths(
             simulation.logger,
             training_plot_paths,
             int(simulation.runner.t_env),
-            f"comms_eval/seed_{policy_seed}/training",
-        )
-        _log_wandb_plot_paths(
-            simulation.logger,
-            comms_plot_paths,
-            int(simulation.runner.t_env),
-            f"comms_eval/seed_{policy_seed}",
+            f"comms_eval_figs/seed_{policy_seed}/training",
         )
         if hasattr(simulation.logger, "log_table"):
             simulation.logger.log_table(
@@ -1025,8 +1031,11 @@ def run_mock_seed(
 
         plot_context_evaluation(
             seed_plot_df,
-            plot_dir,
-            info_str=f"seed={policy_seed}",
+            join(
+                seed_plot_dir,
+                f"final_t_env_{int(simulation.runner.t_env)}",
+            ),
+            info_str=f"Final evaluation at t_env={int(simulation.runner.t_env)}",
         )
         if hasattr(simulation.logger, "log_table"):
             simulation.logger.log_table(
@@ -1074,18 +1083,14 @@ def run_mock_seed(
                     )
                     selected_capacities[edge] = selected_capacity
                     for capacity in capacities:
-                        capacity_rows.append(
-                            {
-                                "state": edge[0],
-                                "next_state": edge[1],
-                                "msg_budget_per_agent": capacity,
-                                "action_probability": (
-                                    1.0
-                                    if np.isclose(capacity, selected_capacity)
-                                    else 0.0
-                                ),
-                            }
-                        )
+                        capacity_rows.append({
+                            "state": edge[0],
+                            "next_state": edge[1],
+                            "msg_budget_per_agent": capacity,
+                            "action_probability": (
+                                1.0 if np.isclose(capacity, selected_capacity) else 0.0
+                            ),
+                        })
                 return SN(
                     task_policy=pd.DataFrame.from_records(task_rows),
                     comms_budget_policy=pd.DataFrame.from_records(capacity_rows),
@@ -1160,12 +1165,10 @@ def run_mock_seed(
                 task_action_probabilities = {}
                 capacity_action_probabilities = {}
                 if task_edges == ((0, 1), (0, 2), (1, 3), (2, 3), (3, 4)):
-                    task_action_probabilities.update(
-                        {
-                            (0, 1): 0.5,
-                            (0, 2): 0.5,
-                        }
-                    )
+                    task_action_probabilities.update({
+                        (0, 1): 0.5,
+                        (0, 2): 0.5,
+                    })
                     for edge in task_edges:
                         if edge not in {(0, 1), (0, 2)}:
                             task_action_probabilities[edge] = 1.0
@@ -1210,50 +1213,53 @@ def run_mock_seed(
                 cost_normalizer=max(1, len(task_edges)),
             )
             ours_candidate = _best_ours_candidate(result)
-            frontier_results.append(
-                {
+            ours_outcome = _ours_outcome_label(
+                (
+                    float(ours_candidate.empirical_goal_probability)
+                    if ours_candidate is not None
+                    else None
+                ),
+                pg,
+                hierarchical_config.epsilon_p,
+                result.status.value,
+            )
+            frontier_results.append({
+                "seed": policy_seed,
+                "pg": pg,
+                "context_id": context_id,
+                "status": result.status.value,
+                "ours_outcome": ours_outcome,
+                "ours_cost": (
+                    ours_candidate.empirical_cost
+                    if ours_candidate is not None
+                    else np.nan
+                ),
+                "baseline_cost": baseline_cost,
+                "empirical_goal_probability": (
+                    ours_candidate.empirical_goal_probability
+                    if ours_candidate is not None
+                    else np.nan
+                ),
+                "empirical_cost": (
+                    selected.empirical_cost if selected is not None else np.nan
+                ),
+                "candidate_count": len(result.candidates),
+                "task_greedy_cost": (task_greedy_model.expected_communication_cost),
+                "comms_greedy_cost": (comms_greedy_model.expected_communication_cost),
+                "task_greedy_success": task_greedy_model.goal_probability,
+                "comms_greedy_success": comms_greedy_model.goal_probability,
+            })
+            if selected is None:
+                held_out_rows.append({
                     "seed": policy_seed,
                     "pg": pg,
                     "context_id": context_id,
                     "status": result.status.value,
-                    "ours_cost": (
-                        ours_candidate.empirical_cost
-                        if ours_candidate is not None
-                        else np.nan
-                    ),
-                    "baseline_cost": baseline_cost,
-                    "empirical_goal_probability": (
-                        ours_candidate.empirical_goal_probability
-                        if ours_candidate is not None
-                        else np.nan
-                    ),
-                    "empirical_cost": (
-                        selected.empirical_cost if selected is not None else np.nan
-                    ),
-                    "candidate_count": len(result.candidates),
-                    "task_greedy_cost": (
-                        task_greedy_model.expected_communication_cost
-                    ),
-                    "comms_greedy_cost": (
-                        comms_greedy_model.expected_communication_cost
-                    ),
-                    "task_greedy_success": task_greedy_model.goal_probability,
-                    "comms_greedy_success": comms_greedy_model.goal_probability,
-                }
-            )
-            if selected is None:
-                held_out_rows.append(
-                    {
-                        "seed": policy_seed,
-                        "pg": pg,
-                        "context_id": context_id,
-                        "status": result.status.value,
-                        "n_episodes": hierarchical_config.held_out_episodes
-                        or int(getattr(simulation.args, "test_nepisode", 20)),
-                        "project_success_probability": float("nan"),
-                        "empirical_cost": float("nan"),
-                    }
-                )
+                    "n_episodes": hierarchical_config.held_out_episodes
+                    or int(getattr(simulation.args, "test_nepisode", 20)),
+                    "project_success_probability": float("nan"),
+                    "empirical_cost": float("nan"),
+                })
             if selected is not None:
                 candidate_dir = join(
                     artifact_root,
@@ -1266,9 +1272,7 @@ def run_mock_seed(
                     "pg": pg,
                     "status": selected.status.value,
                     "iteration": selected.iteration,
-                    "empirical_goal_probability": (
-                        selected.empirical_goal_probability
-                    ),
+                    "empirical_goal_probability": (selected.empirical_goal_probability),
                     "empirical_cost": selected.empirical_cost,
                     "context_id": selected.context_key.context_id,
                     "policy_scope": selected.context_key.policy_scope.value,
@@ -1304,29 +1308,27 @@ def run_mock_seed(
                         or int(getattr(simulation.args, "test_nepisode", 20)),
                     )
                 )
-                pd.DataFrame.from_records(
-                    [
-                        {
-                            "seed": result.row_key.low_level_seed,
-                            "pg": pg,
-                            "context_id": result.row_key.context_id,
-                            "edge": list(result.row_key.subtask_edge),
-                            "communication_capacity": (
-                                result.row_key.communication_capacity
-                            ),
-                            "start_state": list(result.row_key.start_state),
-                            "episode_index": result.row_key.episode_index,
-                            "project_success": result.project_success,
-                            "communication_cost": result.communication_cost,
-                            "successful_terminal_state": (
-                                list(result.successful_terminal_state)
-                                if result.successful_terminal_state is not None
-                                else None
-                            ),
-                        }
-                        for result in held_out_results
-                    ]
-                ).to_csv(
+                pd.DataFrame.from_records([
+                    {
+                        "seed": result.row_key.low_level_seed,
+                        "pg": pg,
+                        "context_id": result.row_key.context_id,
+                        "edge": list(result.row_key.subtask_edge),
+                        "communication_capacity": (
+                            result.row_key.communication_capacity
+                        ),
+                        "start_state": list(result.row_key.start_state),
+                        "episode_index": result.row_key.episode_index,
+                        "project_success": result.project_success,
+                        "communication_cost": result.communication_cost,
+                        "successful_terminal_state": (
+                            list(result.successful_terminal_state)
+                            if result.successful_terminal_state is not None
+                            else None
+                        ),
+                    }
+                    for result in held_out_results
+                ]).to_csv(
                     join(candidate_dir, "held_out_episode_results.csv"),
                     index=False,
                 )
@@ -1339,18 +1341,16 @@ def run_mock_seed(
                     if held_out_summaries
                     else float("nan")
                 )
-                held_out_rows.append(
-                    {
-                        "seed": policy_seed,
-                        "pg": pg,
-                        "context_id": context_id,
-                        "status": selected.status.value,
-                        "n_episodes": hierarchical_config.held_out_episodes
-                        or int(getattr(simulation.args, "test_nepisode", 20)),
-                        "project_success_probability": held_out_success,
-                        "empirical_cost": selected.empirical_cost,
-                    }
-                )
+                held_out_rows.append({
+                    "seed": policy_seed,
+                    "pg": pg,
+                    "context_id": context_id,
+                    "status": selected.status.value,
+                    "n_episodes": hierarchical_config.held_out_episodes
+                    or int(getattr(simulation.args, "test_nepisode", 20)),
+                    "project_success_probability": held_out_success,
+                    "empirical_cost": selected.empirical_cost,
+                })
 
         if held_out_rows:
             held_out_df = pd.DataFrame.from_records(held_out_rows)
@@ -1368,32 +1368,28 @@ def run_mock_seed(
             iteration_paths = plot_pg_iteration_verification(
                 iteration_df,
                 join(artifact_root, "high_level"),
-                seed=policy_seed,
             )
             _log_wandb_plot_paths(
                 simulation.logger,
                 iteration_paths,
                 int(simulation.runner.t_env),
-                f"high_level/seed_{policy_seed}/pg_iterations",
+                f"high_level_figs/seed_{policy_seed}/pg_iterations",
             )
         if mixed_distribution_rows:
-            mixed_distribution_df = pd.DataFrame.from_records(
-                mixed_distribution_rows
-            )
+            mixed_distribution_df = pd.DataFrame.from_records(mixed_distribution_rows)
             mixed_paths = plot_mixed_initial_distributions(
                 mixed_distribution_df,
                 join(artifact_root, "high_level"),
-                seed=policy_seed,
             )
             _log_wandb_plot_paths(
                 simulation.logger,
                 mixed_paths,
                 int(simulation.runner.t_env),
-                f"high_level/seed_{policy_seed}/mixed_initial_distributions",
+                f"high_level_figs/seed_{policy_seed}/mixed_initial_distributions",
             )
             _log_wandb_table(
                 simulation.logger,
-                f"high_level/mixed_initial_distributions/seed_{policy_seed}",
+                f"high_level_tables/mixed_initial_distributions/seed_{policy_seed}",
                 mixed_distribution_df,
                 int(simulation.runner.t_env),
             )
@@ -1404,14 +1400,13 @@ def run_mock_seed(
         frontier_paths = plot_success_vs_cost_frontier(
             plot_df,
             join(artifact_root, "high_level"),
-            seed=policy_seed,
             epsilon_p=hierarchical_config.epsilon_p,
         )
         _log_wandb_plot_paths(
             simulation.logger,
             frontier_paths,
             int(simulation.runner.t_env),
-            f"high_level/seed_{policy_seed}/success_vs_cost",
+            f"high_level_figs/seed_{policy_seed}/success_vs_cost",
         )
         if hasattr(simulation.logger, "log_table"):
             simulation.logger.log_table(
@@ -1553,12 +1548,8 @@ class UnifiedHierarchicalSeedRunner:
         candidate_args.unique_policy_per_msg_budget = False
         candidate_args.condition_on_msg_budget = True
         candidate_args.condition_on_subtask = True
-        candidate_args.subtask_contexts = [
-            [edge[0], edge[1]] for edge in task_edges
-        ]
-        candidate_args.msg_budget_per_agent = [
-            int(capacity) for capacity in capacities
-        ]
+        candidate_args.subtask_contexts = [[edge[0], edge[1]] for edge in task_edges]
+        candidate_args.msg_budget_per_agent = [int(capacity) for capacity in capacities]
         candidate_args.env_args["msg_budget_per_agent"] = [
             int(capacity) for capacity in capacities
         ]
@@ -1572,9 +1563,7 @@ class UnifiedHierarchicalSeedRunner:
             )
             start_states = _flatten_navigation_states(reset_options)
             for start_state in start_states:
-                shared_options.append(
-                    (edge, start_state, reset_options)
-                )
+                shared_options.append((edge, start_state, reset_options))
 
         rng = np.random.default_rng(policy_seed)
         numpy_state = np.random.get_state()
@@ -1599,6 +1588,77 @@ class UnifiedHierarchicalSeedRunner:
             self._shared_candidate_runner = candidate_runner
             self._shared_candidate_args = candidate_args
 
+            training_eval_rows = []
+            test_interval = int(getattr(candidate_args, "test_interval", 0) or 0)
+            next_test_t = test_interval if test_interval > 0 else None
+            last_training_eval_t = None
+
+            def evaluate_training_checkpoint() -> None:
+                nonlocal last_training_eval_t
+                checkpoint_t = int(candidate_runner.t_env)
+                checkpoint_rows = []
+                n_eval_eps = int(candidate_args.test_nepisode)
+                for subtask_idx, edge in enumerate(task_edges):
+                    for capacity in capacities:
+                        reset_options = _navigation_reset_options(
+                            candidate_args,
+                            edge,
+                            capacity,
+                        )
+                        success_rate = collect_context_success_rate(
+                            candidate_runner,
+                            reset_options=reset_options,
+                            communication_capacity=capacity,
+                            n_eval_eps=n_eval_eps,
+                        )
+                        record_context_replays(
+                            candidate_runner,
+                            reset_options=reset_options,
+                            subtask_edge=edge,
+                            communication_capacity=capacity,
+                            n_replays=int(
+                                getattr(candidate_args, "n_test_replays_save", 0)
+                            ),
+                            t_env=checkpoint_t,
+                        )
+                        checkpoint_rows.append({
+                            "seed": policy_seed,
+                            "hl_task": list(edge),
+                            "hl_start_state": edge[0],
+                            "subtask_idx": subtask_idx,
+                            "msg_budget_per_agent": capacity,
+                            "test_task_completed_mean": success_rate,
+                            "test_n_episodes": n_eval_eps,
+                            "t_env": checkpoint_t,
+                        })
+
+                training_eval_rows.extend(checkpoint_rows)
+                checkpoint_df = pd.DataFrame.from_records(training_eval_rows)
+                checkpoint_dir = join(
+                    artifact_root,
+                    "comms_eval",
+                    f"seed_{policy_seed}",
+                    "training",
+                    f"t_env_{checkpoint_t}",
+                )
+                training_plot_paths = plot_context_evaluation(
+                    checkpoint_df,
+                    checkpoint_dir,
+                )
+                _log_wandb_plot_paths(
+                    self.logger,
+                    training_plot_paths,
+                    checkpoint_t,
+                    f"comms_eval_figs/seed_{policy_seed}/training",
+                )
+                _log_wandb_table(
+                    self.logger,
+                    f"comms_eval_tables/seed_{policy_seed}/training",
+                    pd.DataFrame.from_records(checkpoint_rows),
+                    checkpoint_t,
+                )
+                last_training_eval_t = checkpoint_t
+
             while candidate_runner.t_env <= candidate_args.t_max:
                 batch_reset_options = _sample_mixed_navigation_reset_options(
                     candidate_args,
@@ -1617,9 +1677,7 @@ class UnifiedHierarchicalSeedRunner:
                     test_mode=False,
                     reset_options=reset_options,
                 )
-                episode_batch = (
-                    result["batch"] if isinstance(result, dict) else result
-                )
+                episode_batch = result["batch"] if isinstance(result, dict) else result
                 buffer.insert_episode_batch(episode_batch)
 
                 for update_idx in range(episode_batch.batch_size):
@@ -1636,11 +1694,27 @@ class UnifiedHierarchicalSeedRunner:
                         update_idx,
                     )
 
+                if next_test_t is not None and candidate_runner.t_env >= next_test_t:
+                    evaluate_training_checkpoint()
+                    next_test_t = (
+                        candidate_runner.t_env // test_interval + 1
+                    ) * test_interval
+
+            final_training_t = int(candidate_runner.t_env)
+            if test_interval > 0 and last_training_eval_t != final_training_t:
+                evaluate_training_checkpoint()
+            if training_eval_rows:
+                pd.DataFrame.from_records(training_eval_rows).to_csv(
+                    join(
+                        artifact_root,
+                        f"training_checkpoint_eval_seed_{policy_seed}.csv",
+                    ),
+                    index=False,
+                )
+
             policy_weights = {
                 key: (
-                    value.detach().cpu().clone()
-                    if hasattr(value, "detach")
-                    else value
+                    value.detach().cpu().clone() if hasattr(value, "detach") else value
                 )
                 for key, value in candidate_runner.mac.agent.state_dict().items()
             }
@@ -1697,26 +1771,22 @@ class UnifiedHierarchicalSeedRunner:
             pd.DataFrame.from_records(real_evaluation_rows).to_csv(
                 join(
                     artifact_root,
-                    f"real_training_eval_seed_{policy_seed}.csv",
+                    f"final_context_evaluation_seed_{policy_seed}.csv",
                 ),
                 index=False,
             )
             real_evaluation_df = pd.DataFrame.from_records(real_evaluation_rows)
             comms_eval_dir = join(artifact_root, "comms_eval")
-            training_plot_paths = plot_context_evaluation(
-                real_evaluation_df,
-                join(comms_eval_dir, "training"),
-                info_str="",
-            )
-            comms_plot_paths = plot_success_vs_comms_by_subtask(
-                real_evaluation_df,
+            final_t_env = int(candidate_runner.t_env)
+            final_plot_dir = join(
                 comms_eval_dir,
+                f"seed_{policy_seed}",
+                f"final_t_env_{final_t_env}",
             )
-            task_completion_plot_paths = (
-                plot_task_completion_by_subtask(
-                    real_evaluation_df,
-                    comms_eval_dir,
-                )
+            task_completion_plot_paths = plot_task_completion_by_subtask(
+                real_evaluation_df.drop(columns=["seed"]),
+                final_plot_dir,
+                info_str=f"Final evaluation at t_env={final_t_env}",
             )
             selected_replay_settings = _record_selected_calibration_replays(
                 candidate_runner,
@@ -1727,23 +1797,17 @@ class UnifiedHierarchicalSeedRunner:
                     setting.communication_capacity,
                 ),
                 max_settings=6,
-                n_replays=int(
-                    getattr(candidate_args, "n_test_replays_save", 2)
-                ),
+                n_replays=int(getattr(candidate_args, "n_test_replays_save", 2)),
             )
-            pd.DataFrame.from_records(
-                [
-                    {
-                        "subtask_edge": list(setting.subtask_edge),
-                        "communication_capacity": setting.communication_capacity,
-                        "start_state": list(setting.start_state),
-                        "n_replays": int(
-                            getattr(candidate_args, "n_test_replays_save", 2)
-                        ),
-                    }
-                    for setting in selected_replay_settings
-                ]
-            ).to_csv(
+            pd.DataFrame.from_records([
+                {
+                    "subtask_edge": list(setting.subtask_edge),
+                    "communication_capacity": setting.communication_capacity,
+                    "start_state": list(setting.start_state),
+                    "n_replays": int(getattr(candidate_args, "n_test_replays_save", 2)),
+                }
+                for setting in selected_replay_settings
+            ]).to_csv(
                 join(
                     artifact_root,
                     f"selected_calibration_replays_seed_{policy_seed}.csv",
@@ -1764,27 +1828,15 @@ class UnifiedHierarchicalSeedRunner:
             )
             _log_wandb_table(
                 self.logger,
-                f"real_training_eval/seed_{policy_seed}",
+                f"comms_eval_tables/seed_{policy_seed}/final/context_evaluation",
                 real_evaluation_df,
                 t_env,
             )
             _log_wandb_plot_paths(
                 self.logger,
-                training_plot_paths,
-                t_env,
-                f"comms_eval/seed_{policy_seed}/training",
-            )
-            _log_wandb_plot_paths(
-                self.logger,
-                comms_plot_paths,
-                t_env,
-                f"comms_eval/seed_{policy_seed}",
-            )
-            _log_wandb_plot_paths(
-                self.logger,
                 task_completion_plot_paths,
                 t_env,
-                f"comms_eval/seed_{policy_seed}/test_task_completed_mean",
+                f"comms_eval_figs/seed_{policy_seed}/final",
             )
         finally:
             (
@@ -1799,24 +1851,24 @@ class UnifiedHierarchicalSeedRunner:
             if cuda_states is not None:
                 th.cuda.set_rng_state_all(cuda_states)
 
-        for edge, start_state, _ in shared_options:
-            for capacity in capacities:
-                artifact = LowLevelPolicyArtifact(
-                    seed=policy_seed,
-                    subtask_edge=edge,
-                    communication_capacity=capacity,
-                    initial_state_distribution=StateDistribution.singleton(
-                        start_state
-                    ),
-                    timestep=int(getattr(candidate_runner, "t_env", 0)),
-                    checkpoint_path=join(artifact_root, "unused"),
-                    config_hash="shared-conditional-v1",
-                )
-                save_option_policy_weights_artifact(
-                    artifact_root,
-                    artifact,
-                    policy_weights,
-                )
+        shared_policy_artifacts = [
+            LowLevelPolicyArtifact(
+                seed=policy_seed,
+                subtask_edge=edge,
+                communication_capacity=capacity,
+                initial_state_distribution=StateDistribution.singleton(start_state),
+                timestep=int(getattr(candidate_runner, "t_env", 0)),
+                checkpoint_path=join(artifact_root, "unused"),
+                config_hash=SHARED_CONDITIONAL_POLICY_CONFIG_HASH,
+            )
+            for edge, start_state, _ in shared_options
+            for capacity in capacities
+        ]
+        save_shared_option_policy_weights_artifacts(
+            artifact_root,
+            shared_policy_artifacts,
+            policy_weights,
+        )
 
         save_calibration_manifest(
             artifact_root,
@@ -1835,17 +1887,18 @@ class UnifiedHierarchicalSeedRunner:
                     getattr(candidate_runner, "batch_size", 1)
                 ),
                 "n_calibration_episode_calls": (
-                    -(-n_calibration // max(
-                        1,
-                        int(getattr(candidate_runner, "batch_size", 1)),
-                    ))
+                    -(
+                        -n_calibration
+                        // max(
+                            1,
+                            int(getattr(candidate_runner, "batch_size", 1)),
+                        )
+                    )
                     * len(calibration_rows)
                 ),
                 "n_calibration_episodes_per_setting": n_calibration,
                 "n_statewise_settings": len(calibration_rows),
-                "n_total_calibration_episodes": (
-                    n_calibration * len(calibration_rows)
-                ),
+                "n_total_calibration_episodes": (n_calibration * len(calibration_rows)),
                 "n_replay_episodes_per_setting": (
                     int(
                         getattr(
@@ -1901,9 +1954,7 @@ class UnifiedHierarchicalSeedRunner:
         capacities: list[float],
     ) -> tuple[list[CalibrationRow], dict]:
         """Load saved calibration and weights without running low-level training."""
-        calibration_rows = list(
-            read_calibration_manifest(artifact_root, policy_seed)
-        )
+        calibration_rows = list(read_calibration_manifest(artifact_root, policy_seed))
         if not calibration_rows:
             raise FileNotFoundError(
                 "Evaluation-only mode requires a saved calibration manifest for "
@@ -1927,9 +1978,7 @@ class UnifiedHierarchicalSeedRunner:
                         )
                     )
 
-        calibration_settings = {
-            row.setting for row in calibration_rows
-        }
+        calibration_settings = {row.setting for row in calibration_rows}
         if calibration_settings != expected_settings:
             raise ValueError(
                 "Saved calibration settings do not match the current task, "
@@ -1971,8 +2020,14 @@ class UnifiedHierarchicalSeedRunner:
                 f"{len(expected_settings)} statewise settings."
             )
 
+        shared_policy_weights = load_option_policy_weights_artifact(
+            max(
+                artifacts_by_setting.values(),
+                key=lambda artifact: artifact.timestep,
+            )
+        )
         policy_bank = {}
-        for setting, artifact in artifacts_by_setting.items():
+        for setting in expected_settings:
             policy_bank[
                 (
                     setting.subtask_edge[0],
@@ -1981,7 +2036,7 @@ class UnifiedHierarchicalSeedRunner:
                     setting.start_state,
                     policy_seed,
                 )
-            ] = load_option_policy_weights_artifact(artifact)
+            ] = shared_policy_weights
 
         candidate_args = SN(**vars(self.args))
         candidate_args.env_args = deepcopy(self.args.env_args)
@@ -1993,12 +2048,8 @@ class UnifiedHierarchicalSeedRunner:
         candidate_args.unique_policy_per_msg_budget = False
         candidate_args.condition_on_msg_budget = True
         candidate_args.condition_on_subtask = True
-        candidate_args.subtask_contexts = [
-            [edge[0], edge[1]] for edge in task_edges
-        ]
-        candidate_args.msg_budget_per_agent = [
-            int(capacity) for capacity in capacities
-        ]
+        candidate_args.subtask_contexts = [[edge[0], edge[1]] for edge in task_edges]
+        candidate_args.msg_budget_per_agent = [int(capacity) for capacity in capacities]
         candidate_args.env_args["msg_budget_per_agent"] = [
             int(capacity) for capacity in capacities
         ]
@@ -2132,46 +2183,29 @@ class UnifiedHierarchicalSeedRunner:
 
             for pg in hierarchical_config.pg_values:
                 for context_id in contexts:
+
                     def solve_policy(
                         mixed_success_rates,
                         threshold,
                     ):
-                        from src.envs.basic_gymnasium_wrappers import (
-                            HLMDPEnvWrapper,
+                        from gym_multigrid.envs.mdp import ProjectMDP
+
+                        synthesis_mdp = ProjectMDP(
+                            msg_budget_per_agent=list(capacities),
+                            transitions=list(task_edges),
+                            states=sorted({
+                                state for edge in task_edges for state in edge
+                            }),
+                            initial_state=root_state,
+                            goal_states=[task_edges[-1][1]],
+                            add_post_goal_state=False,
                         )
-                        env_args = deepcopy(getattr(self.args, "env_args", {}))
-                        env_args["key"] = getattr(self.args, "env", "team-nav-v0")
-                        env_args["seed"] = int(
-                            getattr(self.args, "seed", policy_seed)
+                        return _solve_mixed_project_policy(
+                            self.args,
+                            synthesis_mdp,
+                            mixed_success_rates,
+                            threshold,
                         )
-                        env_args["n_agents"] = int(
-                            getattr(
-                                self.args,
-                                "n_agents",
-                                env_args.get("n_agents", 3),
-                            )
-                        )
-                        for mock_only_key in (
-                            "hierarchical",
-                            "hl_env",
-                            "hl_env_config",
-                            "mock_low_level",
-                            "n_final_positions",
-                            "n_comms_values",
-                            "n_subtasks",
-                        ):
-                            env_args.pop(mock_only_key, None)
-                        env_args["msg_budget_per_agent"] = list(capacities)
-                        temp_wrapper = HLMDPEnvWrapper(env_args=env_args)
-                        try:
-                            return _solve_mixed_project_policy(
-                                self.args,
-                                temp_wrapper.hlmdp,
-                                mixed_success_rates,
-                                threshold,
-                            )
-                        finally:
-                            temp_wrapper.close()
 
                     result = iterative_high_level_synthesis(
                         task_edges=task_edges,
@@ -2244,57 +2278,60 @@ class UnifiedHierarchicalSeedRunner:
                                     propagated.expected_communication_cost,
                                 )
                             )
-                    task_greedy_model, comms_greedy_model = (
-                        greedy_project_baselines(
-                            task_edges=task_edges,
-                            goal_states=(task_edges[-1][1],),
-                            root_state=root_state,
-                            root_initial_distribution=root_initial_distribution,
-                            communication_capacities=tuple(capacities),
-                            calibration_rows=tuple(loaded_rows),
-                            pg=pg,
-                            cost_normalizer=len(task_edges),
-                        )
+                    task_greedy_model, comms_greedy_model = greedy_project_baselines(
+                        task_edges=task_edges,
+                        goal_states=(task_edges[-1][1],),
+                        root_state=root_state,
+                        root_initial_distribution=root_initial_distribution,
+                        communication_capacities=tuple(capacities),
+                        calibration_rows=tuple(loaded_rows),
+                        pg=pg,
+                        cost_normalizer=len(task_edges),
                     )
                     ours_candidate = _best_ours_candidate(result)
-                    frontier_rows.append(
-                        {
-                            "seed": policy_seed,
-                            "pg": pg,
-                            "context_id": context_id,
-                            "status": result.status.value,
-                            "search_error": result.search_error,
-                            "ours_cost": (
-                                ours_candidate.empirical_cost
-                                if ours_candidate is not None
-                                else np.nan
-                            ),
-                            "baseline_cost": baseline_cost,
-                            "empirical_goal_probability": (
-                                ours_candidate.empirical_goal_probability
-                                if ours_candidate is not None
-                                else np.nan
-                            ),
-                            "empirical_cost": (
-                                ours_candidate.empirical_cost
-                                if ours_candidate is not None
-                                else np.nan
-                            ),
-                            "candidate_count": len(result.candidates),
-                            "task_greedy_cost": (
-                                task_greedy_model.expected_communication_cost
-                            ),
-                            "comms_greedy_cost": (
-                                comms_greedy_model.expected_communication_cost
-                            ),
-                            "task_greedy_success": (
-                                task_greedy_model.goal_probability
-                            ),
-                            "comms_greedy_success": (
-                                comms_greedy_model.goal_probability
-                            ),
-                        }
+                    ours_outcome = _ours_outcome_label(
+                        (
+                            float(ours_candidate.empirical_goal_probability)
+                            if ours_candidate is not None
+                            else None
+                        ),
+                        pg,
+                        hierarchical_config.epsilon_p,
+                        result.status.value,
                     )
+                    frontier_rows.append({
+                        "seed": policy_seed,
+                        "pg": pg,
+                        "context_id": context_id,
+                        "status": result.status.value,
+                        "ours_outcome": ours_outcome,
+                        "search_error": result.search_error,
+                        "ours_cost": (
+                            ours_candidate.empirical_cost
+                            if ours_candidate is not None
+                            else np.nan
+                        ),
+                        "baseline_cost": baseline_cost,
+                        "empirical_goal_probability": (
+                            ours_candidate.empirical_goal_probability
+                            if ours_candidate is not None
+                            else np.nan
+                        ),
+                        "empirical_cost": (
+                            ours_candidate.empirical_cost
+                            if ours_candidate is not None
+                            else np.nan
+                        ),
+                        "candidate_count": len(result.candidates),
+                        "task_greedy_cost": (
+                            task_greedy_model.expected_communication_cost
+                        ),
+                        "comms_greedy_cost": (
+                            comms_greedy_model.expected_communication_cost
+                        ),
+                        "task_greedy_success": (task_greedy_model.goal_probability),
+                        "comms_greedy_success": (comms_greedy_model.goal_probability),
+                    })
 
             makedirs(join(artifact_root, f"seed_{policy_seed}"), exist_ok=True)
             frontier_df = pd.DataFrame.from_records(frontier_rows)
@@ -2314,7 +2351,6 @@ class UnifiedHierarchicalSeedRunner:
                     f"seed_{policy_seed}",
                     "high_level",
                 ),
-                seed=policy_seed,
                 epsilon_p=hierarchical_config.epsilon_p,
             )
             shared_candidate_runner = getattr(
@@ -2331,7 +2367,7 @@ class UnifiedHierarchicalSeedRunner:
             )
             _log_wandb_table(
                 self.logger,
-                f"high_level/pg_frontier/seed_{policy_seed}",
+                "high_level_tables/pg_frontier",
                 frontier_df,
                 t_env,
             )
@@ -2339,12 +2375,10 @@ class UnifiedHierarchicalSeedRunner:
                 self.logger,
                 frontier_paths,
                 t_env,
-                f"high_level/seed_{policy_seed}/success_vs_cost",
+                f"high_level_figs/seed_{policy_seed}/success_vs_cost",
             )
             if real_iteration_rows:
-                real_iteration_df = pd.DataFrame.from_records(
-                    real_iteration_rows
-                )
+                real_iteration_df = pd.DataFrame.from_records(real_iteration_rows)
                 iteration_paths = plot_pg_iteration_verification(
                     real_iteration_df,
                     join(
@@ -2352,11 +2386,10 @@ class UnifiedHierarchicalSeedRunner:
                         f"seed_{policy_seed}",
                         "high_level",
                     ),
-                    seed=policy_seed,
                 )
                 _log_wandb_table(
                     self.logger,
-                    f"high_level/pg_iterations/seed_{policy_seed}",
+                    f"high_level_tables/pg_iterations/seed_{policy_seed}",
                     real_iteration_df,
                     t_env,
                 )
@@ -2364,7 +2397,7 @@ class UnifiedHierarchicalSeedRunner:
                     self.logger,
                     iteration_paths,
                     t_env,
-                    f"high_level/seed_{policy_seed}/pg_iterations",
+                    f"high_level_figs/seed_{policy_seed}/pg_iterations",
                 )
             if mixed_distribution_rows:
                 mixed_distribution_df = pd.DataFrame.from_records(
@@ -2377,11 +2410,10 @@ class UnifiedHierarchicalSeedRunner:
                         f"seed_{policy_seed}",
                         "high_level",
                     ),
-                    seed=policy_seed,
                 )
                 _log_wandb_table(
                     self.logger,
-                    f"high_level/mixed_initial_distributions/seed_{policy_seed}",
+                    f"high_level_tables/mixed_initial_distributions/seed_{policy_seed}",
                     mixed_distribution_df,
                     t_env,
                 )
@@ -2389,7 +2421,7 @@ class UnifiedHierarchicalSeedRunner:
                     self.logger,
                     mixed_paths,
                     t_env,
-                    f"high_level/seed_{policy_seed}/mixed_initial_distributions",
+                    f"high_level_figs/seed_{policy_seed}/mixed_initial_distributions",
                 )
 
             held_out_rows = []
@@ -2414,8 +2446,7 @@ class UnifiedHierarchicalSeedRunner:
                     if selected is not None:
                         context_dir = (
                             context_id
-                            if hierarchical_config.policy_scope.value
-                            == "per_context"
+                            if hierarchical_config.policy_scope.value == "per_context"
                             else "unified"
                         )
                         candidate_dir = join(
@@ -2435,9 +2466,7 @@ class UnifiedHierarchicalSeedRunner:
                             ),
                             "empirical_cost": selected.empirical_cost,
                             "context_id": context_id,
-                            "policy_scope": (
-                                hierarchical_config.policy_scope.value
-                            ),
+                            "policy_scope": (hierarchical_config.policy_scope.value),
                             "caveats": [
                                 "Iterative synthesis does not establish global optimality.",
                                 "An iteration bound is not proof of no-feasible-policy.",
@@ -2475,29 +2504,27 @@ class UnifiedHierarchicalSeedRunner:
                                 n_episodes=int(held_out_episodes),
                             )
                         )
-                        pd.DataFrame.from_records(
-                            [
-                                {
-                                    "seed": result.row_key.low_level_seed,
-                                    "pg": pg,
-                                    "context_id": context_id,
-                                    "edge": list(result.row_key.subtask_edge),
-                                    "communication_capacity": (
-                                        result.row_key.communication_capacity
-                                    ),
-                                    "start_state": list(result.row_key.start_state),
-                                    "episode_index": result.row_key.episode_index,
-                                    "project_success": result.project_success,
-                                    "communication_cost": result.communication_cost,
-                                    "successful_terminal_state": (
-                                        list(result.successful_terminal_state)
-                                        if result.successful_terminal_state is not None
-                                        else None
-                                    ),
-                                }
-                                for result in held_out_results
-                            ]
-                        ).to_csv(
+                        pd.DataFrame.from_records([
+                            {
+                                "seed": result.row_key.low_level_seed,
+                                "pg": pg,
+                                "context_id": context_id,
+                                "edge": list(result.row_key.subtask_edge),
+                                "communication_capacity": (
+                                    result.row_key.communication_capacity
+                                ),
+                                "start_state": list(result.row_key.start_state),
+                                "episode_index": result.row_key.episode_index,
+                                "project_success": result.project_success,
+                                "communication_cost": result.communication_cost,
+                                "successful_terminal_state": (
+                                    list(result.successful_terminal_state)
+                                    if result.successful_terminal_state is not None
+                                    else None
+                                ),
+                            }
+                            for result in held_out_results
+                        ]).to_csv(
                             join(candidate_dir, "held_out_episode_results.csv"),
                             index=False,
                         )
@@ -2505,29 +2532,23 @@ class UnifiedHierarchicalSeedRunner:
                             join(candidate_dir, "held_out_results.csv"),
                             index=False,
                         )
-                    held_out_rows.append(
-                        {
-                            "seed": policy_seed,
-                            "pg": pg,
-                            "context_id": context_id,
-                            "status": (
-                                row["status"]
-                                if row is not None
-                                else "search_failed"
-                            ),
-                            "n_episodes": int(held_out_episodes),
-                            "project_success_probability": (
-                                row["empirical_goal_probability"]
-                                if row is not None
-                                else np.nan
-                            ),
-                            "empirical_cost": (
-                                row["empirical_cost"]
-                                if row is not None
-                                else np.nan
-                            ),
-                        }
-                    )
+                    held_out_rows.append({
+                        "seed": policy_seed,
+                        "pg": pg,
+                        "context_id": context_id,
+                        "status": (
+                            row["status"] if row is not None else "search_failed"
+                        ),
+                        "n_episodes": int(held_out_episodes),
+                        "project_success_probability": (
+                            row["empirical_goal_probability"]
+                            if row is not None
+                            else np.nan
+                        ),
+                        "empirical_cost": (
+                            row["empirical_cost"] if row is not None else np.nan
+                        ),
+                    })
             held_out_df = pd.DataFrame.from_records(held_out_rows)
             held_out_df.to_csv(
                 join(
@@ -2539,7 +2560,7 @@ class UnifiedHierarchicalSeedRunner:
             )
             _log_wandb_table(
                 self.logger,
-                f"high_level/held_out/seed_{policy_seed}",
+                f"high_level_tables/held_out/seed_{policy_seed}",
                 held_out_df,
                 t_env,
             )

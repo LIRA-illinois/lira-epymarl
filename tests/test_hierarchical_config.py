@@ -22,6 +22,39 @@ from src.simulation.hierarchical_types import (
 from src.simulation.run import Simulation, UnifiedHierarchicalSeedRunner
 
 
+def test_ours_outcome_label_exposes_infeasible_and_failed_searches():
+    from src.simulation.unified_hierarchical_runner import _ours_outcome_label
+
+    assert _ours_outcome_label(None, 0.9, 0.05, "infeasible") == ("N/A (infeasible)")
+    assert _ours_outcome_label(None, 0.9, 0.05, "search_failed") == (
+        "N/A (search failed)"
+    )
+
+
+def test_navigation_state_support_can_be_aggregated_explicitly():
+    from src.simulation.unified_hierarchical_runner import (
+        _flatten_navigation_states,
+    )
+
+    reset_options = {
+        "aggregate_initial_states": True,
+        "navigation_init_state_dist": {
+            "states": [
+                [[2, 2], [1, 1]],
+                [[1, 1], [2, 2]],
+                [[1, 1], [3, 3]],
+            ],
+            "probs": [1 / 3, 1 / 3, 1 / 3],
+        },
+    }
+    assert _flatten_navigation_states(reset_options) == (
+        (1, 1, 2, 2),
+        (1, 1, 3, 3),
+    )
+    reset_options["aggregate_initial_states"] = False
+    assert len(_flatten_navigation_states(reset_options)) == 3
+
+
 def test_unified_simulation_defers_runner_build(monkeypatch):
     build_calls = []
 
@@ -124,29 +157,27 @@ def test_wandb_logging_helpers_log_tables_and_pngs(tmp_path):
     calls = []
     logger = SimpleNamespace(
         log_table=lambda **kwargs: calls.append(("table", kwargs)),
-        log_image=lambda path, t, key: calls.append(
-            ("image", path, t, key)
-        ),
+        log_image=lambda path, t, key: calls.append(("image", path, t, key)),
     )
     frame = pd.DataFrame([{"seed": 101, "pg": 0.55}])
-    png_path = tmp_path / "success_vs_cost_seed_101.png"
+    png_path = tmp_path / "frontier.png"
     png_path.write_bytes(b"png")
 
-    _log_wandb_table(logger, "high_level/frontier", frame, 100)
+    _log_wandb_table(logger, "high_level_tables/frontier", frame, 100)
     _log_wandb_plot_paths(
         logger,
-        [str(png_path), str(tmp_path / "success_vs_cost_seed_101.pdf")],
+        [str(png_path), str(tmp_path / "frontier.pdf")],
         100,
-        "high_level/seed_101",
+        "high_level_figs/seed_101/success_vs_cost",
     )
 
     assert calls[0][0] == "table"
-    assert calls[0][1]["key"] == "high_level/frontier"
+    assert calls[0][1]["key"] == "high_level_tables/frontier"
     assert calls[1][0:4] == (
         "image",
         str(png_path),
         100,
-        "high_level/seed_101/success_vs_cost_seed_101",
+        "high_level_figs/seed_101/success_vs_cost/frontier",
     )
 
 
@@ -245,22 +276,20 @@ def test_unified_hierarchical_config_rejects_cycle_and_small_margin():
 
 
 def test_unified_hierarchical_config_from_mapping_and_dag_validation():
-    config = extract_unified_hierarchical_config(
-        {
-            "hierarchical": {
-                "task_sequence": [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4]],
-                "policy_scope": "shared_across_contexts",
-                "pg_values": [0.60, 0.65],
-                "epsilon_est": 0.05,
-                "beta": 0.95,
-                "epsilon_p": 0.20,
-                "n_max": 4,
-                "n_calibration_episodes": 100,
-                "max_iterations": 3,
-                "resume": "none",
-            }
+    config = extract_unified_hierarchical_config({
+        "hierarchical": {
+            "task_sequence": [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4]],
+            "policy_scope": "shared_across_contexts",
+            "pg_values": [0.60, 0.65],
+            "epsilon_est": 0.05,
+            "beta": 0.95,
+            "epsilon_p": 0.20,
+            "n_max": 4,
+            "n_calibration_episodes": 100,
+            "max_iterations": 3,
+            "resume": "none",
         }
-    )
+    })
 
     assert config is not None
     assert config.task_sequence == (
@@ -363,6 +392,32 @@ def test_run_sanity_check_normalizes_hierarchical_alias_and_margin():
     assert normalized["hierarchical"]["epsilon_p"] == 0.10
 
 
+def test_run_sanity_check_preserves_hierarchical_test_episode_count():
+    simulation = object.__new__(Simulation)
+    logger = SimpleNamespace(warning=lambda *args, **kwargs: None)
+    config = {
+        "use_cuda": False,
+        "test_nepisode": 10,
+        "batch_size_run": 15,
+        "hierarchical": {"task_sequence": [[0, 1]]},
+    }
+
+    normalized = simulation._args_sanity_check(config, logger)
+
+    assert normalized["test_nepisode"] == 10
+
+    legacy_normalized = simulation._args_sanity_check(
+        {
+            "use_cuda": False,
+            "test_nepisode": 10,
+            "batch_size_run": 15,
+        },
+        logger,
+    )
+
+    assert legacy_normalized["test_nepisode"] == 15
+
+
 def test_real_candidate_held_out_runs_one_episode_per_selected_option():
     from src.simulation.unified_hierarchical_runner import (
         _evaluate_real_candidate_held_out,
@@ -422,26 +477,22 @@ def test_real_candidate_held_out_runs_one_episode_per_selected_option():
         empirical_cost=1.0,
         status=CertificateStatus.CERTIFIED,
         iteration=0,
-        task_policy=pd.DataFrame.from_records(
-            [
-                {
-                    "state": 0,
-                    "next_state": 1,
-                    "occupancy": 1.0,
-                    "action_probability": 1.0,
-                }
-            ]
-        ),
-        comms_budget_policy=pd.DataFrame.from_records(
-            [
-                {
-                    "state": 0,
-                    "next_state": 1,
-                    "msg_budget_per_agent": 1.0,
-                    "action_probability": 1.0,
-                }
-            ]
-        ),
+        task_policy=pd.DataFrame.from_records([
+            {
+                "state": 0,
+                "next_state": 1,
+                "occupancy": 1.0,
+                "action_probability": 1.0,
+            }
+        ]),
+        comms_budget_policy=pd.DataFrame.from_records([
+            {
+                "state": 0,
+                "next_state": 1,
+                "msg_budget_per_agent": 1.0,
+                "action_probability": 1.0,
+            }
+        ]),
     )
     calibration_rows = (
         CalibrationRow(
@@ -451,22 +502,20 @@ def test_real_candidate_held_out_runs_one_episode_per_selected_option():
         ),
     )
 
-    held_out_results, held_out_summaries = (
-        _evaluate_real_candidate_held_out(
-            runner_self,
-            seed=101,
-            pg=0.60,
-            candidate=candidate,
-            task_edges=((0, 1),),
-            capacities=(1.0,),
-            calibration_rows=calibration_rows,
-            policy_bank={
-                (0, 1, 1.0, 101): {"agent.weight": object()},
-            },
-            root_state=0,
-            goal_states=(1,),
-            n_episodes=3,
-        )
+    held_out_results, held_out_summaries = _evaluate_real_candidate_held_out(
+        runner_self,
+        seed=101,
+        pg=0.60,
+        candidate=candidate,
+        task_edges=((0, 1),),
+        capacities=(1.0,),
+        calibration_rows=calibration_rows,
+        policy_bank={
+            (0, 1, 1.0, 101): {"agent.weight": object()},
+        },
+        root_state=0,
+        goal_states=(1,),
+        n_episodes=3,
     )
 
     assert len(held_out_results) == 3
@@ -481,32 +530,29 @@ def test_real_candidate_held_out_runs_one_episode_per_selected_option():
 def test_pg_iteration_verification_plot(tmp_path):
     from src.simulation.context_utils import plot_pg_iteration_verification
 
-    iteration_df = pd.DataFrame(
-        [
-            {
-                "pg": 0.55,
-                "iteration": 0,
-                "empirical_goal_probability": 0.60,
-                "empirical_cost": 1.0,
-            },
-            {
-                "pg": 0.55,
-                "iteration": 1,
-                "empirical_goal_probability": 0.80,
-                "empirical_cost": 0.50,
-            },
-            {
-                "pg": 0.65,
-                "iteration": 0,
-                "empirical_goal_probability": 0.70,
-                "empirical_cost": 1.0,
-            },
-        ]
-    )
+    iteration_df = pd.DataFrame([
+        {
+            "pg": 0.55,
+            "iteration": 0,
+            "empirical_goal_probability": 0.60,
+            "empirical_cost": 1.0,
+        },
+        {
+            "pg": 0.55,
+            "iteration": 1,
+            "empirical_goal_probability": 0.80,
+            "empirical_cost": 0.50,
+        },
+        {
+            "pg": 0.65,
+            "iteration": 0,
+            "empirical_goal_probability": 0.70,
+            "empirical_cost": 1.0,
+        },
+    ])
     paths = plot_pg_iteration_verification(
         iteration_df,
         str(tmp_path),
-        seed=101,
     )
 
     assert len(paths) == 3
@@ -623,6 +669,7 @@ def test_mock_unified_seed_runner_uses_runner_calibration_and_writes_frontier(
     assert (tmp_path / "pg_frontier.csv").is_file()
     assert (tmp_path / "option_calibration" / "seed_101" / "calibration.json").is_file()
     assert (tmp_path / "option_library" / "seed_101" / "manifest.json").is_file()
+    assert not (tmp_path / "comms_eval" / "seed_101" / "success_vs_comms.png").exists()
 
 
 def test_collect_statewise_calibration_uses_parallel_batch_without_replays():
@@ -651,6 +698,7 @@ def test_collect_statewise_calibration_uses_parallel_batch_without_replays():
             }
 
     from src.simulation.evaluate import collect_statewise_calibration_row
+
     runner = _ParallelRunner()
     row = collect_statewise_calibration_row(
         runner,
@@ -668,16 +716,16 @@ def test_collect_statewise_calibration_uses_parallel_batch_without_replays():
     assert len(row.outcomes) == 100
 
 
+@pytest.mark.parametrize("synthesis_failure", [False, True])
 def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
     tmp_path,
     monkeypatch,
+    synthesis_failure,
 ):
     class _WeightsMac:
         def __init__(self):
             self.comms_agent = SimpleNamespace(policy=None)
-            self.agent = SimpleNamespace(
-                state_dict=lambda: {"agent.weight": object()}
-            )
+            self.agent = SimpleNamespace(state_dict=lambda: {"agent.weight": object()})
             self.msg_budget_per_agent = 1.0
 
     class _Runner:
@@ -686,45 +734,43 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         mac = _WeightsMac()
 
         def __init__(self):
-            transitions = pd.DataFrame.from_records(
-                [
-                    {
-                        "state": 0,
-                        "state_type": "normal",
-                        "action": (1, 0.0),
-                        "next_state": 1,
-                        "prob": 0.75,
-                    },
-                    {
-                        "state": 0,
-                        "state_type": "normal",
-                        "action": (1, 0.0),
-                        "next_state": -1,
-                        "prob": 0.25,
-                    },
-                    {
-                        "state": 0,
-                        "state_type": "normal",
-                        "action": (1, 1.0),
-                        "next_state": 1,
-                        "prob": 0.95,
-                    },
-                    {
-                        "state": 0,
-                        "state_type": "normal",
-                        "action": (1, 1.0),
-                        "next_state": -1,
-                        "prob": 0.05,
-                    },
-                    {
-                        "state": 1,
-                        "state_type": "goal",
-                        "action": (1, 0.0),
-                        "next_state": 1,
-                        "prob": 1.0,
-                    },
-                ]
-            )
+            transitions = pd.DataFrame.from_records([
+                {
+                    "state": 0,
+                    "state_type": "normal",
+                    "action": (1, 0.0),
+                    "next_state": 1,
+                    "prob": 0.75,
+                },
+                {
+                    "state": 0,
+                    "state_type": "normal",
+                    "action": (1, 0.0),
+                    "next_state": -1,
+                    "prob": 0.25,
+                },
+                {
+                    "state": 0,
+                    "state_type": "normal",
+                    "action": (1, 1.0),
+                    "next_state": 1,
+                    "prob": 0.95,
+                },
+                {
+                    "state": 0,
+                    "state_type": "normal",
+                    "action": (1, 1.0),
+                    "next_state": -1,
+                    "prob": 0.05,
+                },
+                {
+                    "state": 1,
+                    "state_type": "goal",
+                    "action": (1, 0.0),
+                    "next_state": 1,
+                    "prob": 1.0,
+                },
+            ])
             hlmdp = SimpleNamespace(
                 transition_probs=transitions,
                 fail_state=-1,
@@ -759,6 +805,12 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         def close_env(self):
             return None
 
+        def start_recording(self, **kwargs):
+            return None
+
+        def stop_recording(self, **kwargs):
+            return None
+
     simulation = object.__new__(Simulation)
     simulation.args = SimpleNamespace(
         env="team-nav-v0",
@@ -771,14 +823,25 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         },
         n_agents=3,
         msg_budget_per_agent=[0.0, 1.0],
-        test_nepisode=1200,
+        test_nepisode=1,
+        test_interval=5000,
+        n_test_replays_save=1,
         t_max=1200,
         seed=101,
         local_results_path=str(tmp_path),
     )
     simulation.runner = _Runner()
+    logged_table_keys = []
+    logged_tables = {}
+
+    def capture_table(key, value, t):
+        del t
+        logged_table_keys.append(key)
+        logged_tables[key] = value.copy()
+
     simulation.logger = SimpleNamespace(
         info=lambda *args, **kwargs: None,
+        log_table=capture_table,
     )
 
     class _Buffer:
@@ -801,6 +864,17 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
             _Learner(),
         ),
     )
+    training_plot_info = []
+
+    def capture_training_plot_info(data, output_dir, info_str=""):
+        del data, output_dir
+        training_plot_info.append(info_str)
+        return []
+
+    monkeypatch.setattr(
+        "src.simulation.unified_hierarchical_runner.plot_context_evaluation",
+        capture_training_plot_info,
+    )
 
     candidate_calls = []
 
@@ -820,10 +894,9 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
             CalibrationOutcome,
             CalibrationRow,
         )
+
         setting_key = setting
-        success_count = round(
-            (0.95 if budget == 1.0 else 0.75) * n_eval_eps
-        )
+        success_count = round((0.95 if budget == 1.0 else 0.75) * n_eval_eps)
         outcomes = tuple(
             CalibrationOutcome.success((edge[1], 0))
             if index < success_count
@@ -845,7 +918,22 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
     simulation._evaluate_dependent_cm_policy = lambda *args, **kwargs: None
 
     def fake_solve_policy(args, hlmdp, mixed_success_rates, threshold):
-        del args, hlmdp, threshold
+        if synthesis_failure:
+            raise ValueError("invalid transition data")
+        from src.simulation.hierarchical_synthesis import apply_mixed_success_rates
+
+        del args, threshold
+        normal_rows = hlmdp.transition_probs.loc[
+            hlmdp.transition_probs.state_type == "normal"
+        ]
+        assert {
+            (int(row.state), int(row.action[0])) for row in normal_rows.itertuples()
+        } == {(0, 1)}
+        apply_mixed_success_rates(hlmdp, mixed_success_rates)
+        updated_normal_rows = hlmdp.transition_probs.loc[
+            hlmdp.transition_probs.state_type == "normal"
+        ]
+        assert updated_normal_rows["prob"].notna().all()
         task_rows = [
             {
                 "state": edge[0],
@@ -892,6 +980,7 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
     summary = runner.run_real_seed(config, str(tmp_path))
 
     assert candidate_calls == []
+    assert training_plot_info == [""]
     assert summary["status"] == "real_seed_runner_completed"
     assert (tmp_path / "unified_seed_summary.json").is_file()
     assert (tmp_path / "option_calibration" / "seed_101" / "calibration.json").is_file()
@@ -899,15 +988,61 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
     assert (tmp_path / "option_library" / "seed_101").is_dir()
     assert (tmp_path / "seed_101" / "run_phase.json").is_file()
     assert (tmp_path / "seed_101" / "held_out_results.csv").is_file()
-    assert (tmp_path / "real_training_eval_seed_101.csv").is_file()
+    assert (tmp_path / "final_context_evaluation_seed_101.csv").is_file()
     assert (tmp_path / "seed_101" / "pg_frontier.csv").is_file()
+    assert {
+        "comms_eval_tables/seed_101/training",
+        "comms_eval_tables/seed_101/final/context_evaluation",
+        "high_level_tables/pg_frontier",
+    }.issubset(logged_table_keys)
+    logged_frontier = logged_tables["high_level_tables/pg_frontier"]
+    assert not logged_frontier.empty
+    assert logged_frontier["ours_outcome"].notna().all()
     assert (
-        tmp_path
-        / "seed_101"
-        / "context_unified"
-        / "pg_0.60"
-        / "candidate_manifest.json"
-    ).is_file()
+        logged_frontier
+        .loc[
+            logged_frontier["candidate_count"] == 0,
+            "ours_outcome",
+        ]
+        .str.startswith("N/A")
+        .all()
+    )
+    assert not {
+        "training_checkpoint_eval",
+        "real_training_eval",
+        "high_level_tables/pg_frontier/seed_101",
+    }.intersection(logged_table_keys)
+    frontier = pd.read_csv(tmp_path / "seed_101" / "pg_frontier.csv")
+    assert frontier["ours_outcome"].notna().all()
+    assert set(frontier["ours_outcome"]).issubset({
+        "available",
+        "N/A (infeasible)",
+        "N/A (no candidate)",
+        "N/A (search failed)",
+    })
+    assert (
+        frontier
+        .loc[
+            frontier["candidate_count"] == 0,
+            "ours_outcome",
+        ]
+        .str.startswith("N/A")
+        .all()
+    )
+    if synthesis_failure:
+        assert frontier.loc[0, "ours_outcome"] == "N/A (search failed)"
+        assert frontier.loc[0, "search_error"] == (
+            "ValueError: invalid transition data"
+        )
+        assert len(logged_tables["high_level_tables/pg_frontier"]) == 1
+    else:
+        assert (
+            tmp_path
+            / "seed_101"
+            / "context_unified"
+            / "pg_0.60"
+            / "candidate_manifest.json"
+        ).is_file()
 
 
 def test_load_frozen_shared_policy_reuses_calibration_and_weights(

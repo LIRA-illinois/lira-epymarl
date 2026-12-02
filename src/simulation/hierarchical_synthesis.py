@@ -265,7 +265,7 @@ def iterative_high_level_synthesis(
                 status=CertificateStatus.INFEASIBLE,
                 selected_candidate=None,
             )
-        except RuntimeError as error:
+        except (RuntimeError, ValueError) as error:
             return IterativeSynthesisResult(
                 candidates=tuple(candidates),
                 status=CertificateStatus.SEARCH_FAILED,
