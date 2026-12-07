@@ -100,6 +100,43 @@ def test_grid_search_projects_local_ram_using_active_runner_count(monkeypatch, c
     )
 
 
+def test_ram_estimate_scales_by_budget_workers_per_conditional_scenario(
+    monkeypatch,
+    capsys,
+):
+    grid_search = object.__new__(GridSearch)
+    grid_search.args = SimpleNamespace(computer="local")
+    hierarchical = {
+        "task_sequence": [[0, 1]],
+        "low_level_policy_strategy": "per_comms_level",
+    }
+    scenarios, _, _ = grid_search._get_scenarios(
+        {
+            "config": {"values": ["maic"]},
+            "batch_size_run": {"values": [2]},
+            "env_args.n_agents": {"values": [3, 5]},
+            "hierarchical": {"values": [hierarchical]},
+        },
+        conditional_config={
+            "env_args.n_agents": {
+                3: {"msg_budget_per_agent": {"values": [[0, 1]]}},
+                5: {"msg_budget_per_agent": {"values": [[0, 1, 2, 3, 4]]}},
+            }
+        },
+    )
+    monkeypatch.setattr(
+        "src.experiments.grid_search_experiment.estimate_runner_ram_gb",
+        lambda batch_size: float(batch_size * 2),
+    )
+
+    grid_search._print_ram_estimate(scenarios, n_runs=len(scenarios))
+
+    output = capsys.readouterr().out
+    assert "batch_size_run=2, per_comms_level_workers=2: 8 GB per runner" in output
+    assert "batch_size_run=2, per_comms_level_workers=5: 20 GB per runner" in output
+    assert "batch_size_run=2, per_comms_level_workers=5 (20 GB per runner)" in output
+
+
 def test_ray_remote_entrypoints_keep_module_level_names():
     assert ray_cluster._prepare_node.__qualname__ == "_prepare_node"
     assert ray_cluster._run_queue.__qualname__ == "_run_queue"

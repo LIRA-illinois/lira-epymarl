@@ -4,8 +4,8 @@ This tracker is temporary coordination state. Independent and dependent projects
 
 ## Current status
 
-- **Next task:** Run the Gymnasium demo with a certified high-level candidate once the low-level policies make one feasible.
-- **In progress:** Gymnasium full-project rollout. Exp55 has trained MAIC weights but no certified candidate for any tested $p_g$. The new fixed-seed mock shortest-path option completed all three project subtasks and produced a video/trace for each; certified-policy execution remains outstanding.
+- **Next task:** Lower `per_comms_level_workers` explicitly if full exp55 needs a tighter GPU-memory bound; resume the Gymnasium demo once a certified high-level candidate is available.
+- **In progress:** Per-communication-level worker orchestration: isolated spawn workers, budget-scoped status/artifacts, parent completeness validation/aggregation, and failure gating are implemented and covered by focused tests. A GPU smoke with two workers completed one short episode per budget, merged all 16 expected settings, and reached synthesis; its deliberately tiny calibration was infeasible, so it verifies orchestration rather than learning quality. Gymnasium full-project rollout remains in progress; exp55 has trained MAIC weights but no certified candidate for any tested $p_g$. The fixed-seed mock shortest-path option completed all three project subtasks and produced a video/trace for each.
 - **Blocked:** None.
 - **Deferred:** Per-context policies and final cross-seed sensitivity post-processing until shared-context synthesis is stable.
 - **Completed:** Added typed contracts, finite-data calibration/mixing primitives, project propagation, iterative candidate screening core, and resumable option-artifact manifests with focused tests.
@@ -94,6 +94,7 @@ hierarchical:
   n_max: 4
   n_calibration_episodes: 100
   max_iterations: 20
+  per_comms_level_workers: null # auto: number of configured communication capacities
   resume: latest
 ```
 
@@ -348,6 +349,7 @@ After a low-level policy finishes training and is evaluated, produce success vs 
 - [x] Treat `(scenario, seed)` as the atomic existing grid-search run.
 - [x] Keep communication-budget expansion disabled for unified hierarchical scenarios.
 - [x] Add scenario and seed identifiers to every grid-search run setup and output path.
+- [x] Parallelize per-communication-level policy training inside one `(scenario, seed)` run, then synthesize once from the complete policy library.
 - [ ] Parallelize low-level work over `(edge, capacity, start state, seed)` only within the atomic run.
 - [ ] Parallelize stages of dependent DAG training stage-by-stage.
 - [ ] Parallelize `$p_g$` synthesis over separate seed-isolated frontier jobs.
@@ -356,6 +358,30 @@ After a low-level policy finishes training and is evaluated, produce success vs 
 - [ ] Verify resumed/rerun jobs do not overwrite existing immutable seed artifacts.
 - [ ] Confirm lab, Ray, and Slurm runners can submit the atomic units without relying on legacy tmux grouping semantics.
 - [ ] Add tests for scenario expansion, seed uniqueness, budget preservation, runner command generation, and Ray/Slurm output paths.
+
+### Per-communication-level worker pipeline
+
+One outer `python` invocation remains the unit of experiment setup and seed. In `per_comms_level` mode, it should act as a parent coordinator: start isolated low-level workers concurrently, wait for every requested communication capacity, combine their artifacts, and run calibration-dependent high-level synthesis and held-out evaluation exactly once against the complete capacity set. This is within-run parallelism, not grid expansion into separate experiment results.
+
+Worker contract and invariants:
+
+- Each worker receives the same scenario and policy seed, exactly one communication capacity, the complete task-edge set, and the settings needed to train/calibrate that budget.
+- Workers run in separate processes with independent `Simulation`/runner/learner instances, replay buffers, RNG state, and logger lifecycle. Do not share a `Simulation`, mutable logger, environment, or replay buffer across threads/processes.
+- A worker owns only `per_comms_level/budget_<token>` and writes policy checkpoints, option manifest entries, calibration rows, and a completion/status record there. It must not write combined manifests or invoke high-level synthesis.
+- The parent accepts a worker only when its exit status and completion record are successful and its artifacts cover all expected `(edge, capacity, start state)` settings for that worker. It must reject missing, duplicate, mismatched, or stale/partial outputs.
+- After all workers succeed, the parent merges/deduplicates worker artifacts into the existing combined artifact root, validates exact capacity coverage, then loads the combined frozen policy bank and continues the existing synthesis/frontier/evaluation path once.
+- If any worker fails or validation fails, report the capacity and cause, do not synthesize, and leave successful budget artifacts available for diagnosis/retry. Worker output paths must be unique and retries must not mistake partial artifacts for success.
+- Bound concurrency with an explicit worker limit; allow one worker to preserve sequential/resource-constrained operation. Parallel execution can contend for GPU memory and bandwidth, so it must not imply one GPU allocation per worker.
+- Keep logging process-local: workers use independent local loggers with W&B disabled, while the parent owns the combined experiment run and logs synthesis/results. Do not share a mutable logger/run object across processes.
+- Preserve the current single-process sequential path as the compatibility fallback until subprocess orchestration and artifact validation are covered by tests.
+
+`per_comms_level_workers` is the maximum number of concurrent workers. When omitted (`null`), `per_comms_level` automatically uses one worker per configured communication capacity; an explicit positive integer caps concurrency, and `1` selects sequential operation. Parallel execution can contend for GPU memory and bandwidth, so lower the cap when resources are constrained.
+
+- [x] Extract a one-budget train-and-calibrate worker entrypoint that consumes a unique budget root and emits a machine-readable success/failure result.
+- [x] Add parent dispatch with a configurable concurrency bound, deterministic worker arguments, explicit process cleanup, and fail-fast/no-synthesis behavior.
+- [x] Validate each worker's exact expected settings and merge only after all workers complete successfully; retain existing combined manifest/layout contracts for frozen loading and synthesis.
+- [x] Add focused tests for process isolation/unique roots, same-seed and singleton-budget inputs, missing artifacts, worker failure gating, successful aggregation, and exactly-once synthesis dispatch.
+- [x] GPU smoke-test one complete command with a short horizon: two isolated workers completed, all 16 calibration/policy settings were merged, and the parent reached synthesis. This verifies orchestration, not learning quality.
 
 ## 12. Frontier sweep
 
@@ -626,6 +652,8 @@ The current goal is to reduce `run.py` further by moving only stateless or coher
 | Config validation | Invalid $p_g$, $\varepsilon_p$, episode count, or DAG rejected |
 | Low-level artifact save/load | Latest and specific timestep both resolve |
 | Calibration save/load | One exact row for every `(edge, capacity, start state)` |
+| Per-budget workers | Isolated one-budget runs aggregate complete artifacts before synthesis |
+| Worker failure | Failed/incomplete budget blocks synthesis and identifies the failing budget |
 | Synthesis | Passing, no-candidate, infeasible, and solver-failure statuses distinct |
 | Iteration | Candidate-specific induced starts and lowest-cost retention |
 | Held-out evaluation | Exact key, exact episode count, terminal-state rows |

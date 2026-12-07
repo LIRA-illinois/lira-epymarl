@@ -12,7 +12,11 @@ from src.simulation.hierarchical_types import (
     LowLevelPolicyArtifact,
     StateDistribution,
 )
-from src.simulation.policy_artifacts import save_option_policy_weights_artifact
+from src.simulation.policy_artifacts import (
+    per_comms_level_policy_config_hash,
+    save_option_policy_weights_artifact,
+    save_shared_option_policy_weights_artifacts,
+)
 from src.simulation.project_rollout import (
     GymnasiumProjectAdapter,
     OptionRollout,
@@ -55,6 +59,16 @@ def test_load_run_args_parses_wandb_scientific_float_values(tmp_path):
     assert args.lr == pytest.approx(5e-5)
     assert args.optim_eps == pytest.approx(1e-5)
     assert args.scenario == "01"
+
+    per_comms_args = _load_run_args(
+        config_path,
+        rollout_seed=29,
+        device="cpu",
+        low_level_policy_strategy="per_comms_level",
+    )
+    assert per_comms_args.condition_on_msg_budget is False
+    assert per_comms_args.condition_on_subtask is True
+    assert per_comms_args.unique_policy_per_msg_budget is True
 
 
 def _policies():
@@ -270,9 +284,9 @@ def test_project_rollout_carries_state_and_writes_trace(tmp_path):
 
     trace = [
         json.loads(line)
-        for line in (tmp_path / "trace-0.jsonl").read_text(
-            encoding="utf-8"
-        ).splitlines()
+        for line in (tmp_path / "trace-0.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
     ]
     assert [record["event"] for record in trace] == [
         "project_started",
@@ -529,8 +543,7 @@ def test_gymnasium_adapter_runs_exact_matching_option(monkeypatch, tmp_path):
     )
     trained_agent = th.nn.Linear(1, 1)
     expected_weights = {
-        key: value.detach().clone()
-        for key, value in trained_agent.state_dict().items()
+        key: value.detach().clone() for key, value in trained_agent.state_dict().items()
     }
     artifact = save_option_policy_weights_artifact(
         tmp_path,
@@ -615,8 +628,7 @@ def test_gymnasium_adapter_runs_exact_matching_option(monkeypatch, tmp_path):
     assert runner.mac.load_count == 1
     loaded_weights = runner.mac.agent.state_dict()
     assert all(
-        th.equal(loaded_weights[key], expected_weights[key])
-        for key in expected_weights
+        th.equal(loaded_weights[key], expected_weights[key]) for key in expected_weights
     )
     assert runner.reset_options["navigation_init_state_dist"] == {
         "states": [[[1, 2]]],
@@ -632,6 +644,88 @@ def test_gymnasium_adapter_runs_exact_matching_option(monkeypatch, tmp_path):
     adapter.close()
     assert runner.env.terminate_on_task_completed is False
     assert runner.closed
+
+
+def test_gymnasium_adapter_switches_per_comms_level_policy(monkeypatch, tmp_path):
+    artifacts = []
+    for capacity in (0.0, 1.0):
+        artifacts.extend(
+            save_shared_option_policy_weights_artifacts(
+                tmp_path,
+                [
+                    LowLevelPolicyArtifact(
+                        seed=17,
+                        subtask_edge=(0, 1),
+                        communication_capacity=capacity,
+                        initial_state_distribution=StateDistribution.singleton((1, 2)),
+                        timestep=100,
+                        checkpoint_path="unused",
+                        config_hash=per_comms_level_policy_config_hash(capacity),
+                    )
+                ],
+                {"agent.weight": th.tensor([capacity])},
+            )
+        )
+    monkeypatch.setattr(
+        "src.simulation.project_rollout._navigation_reset_options",
+        lambda _args, task_edge, _capacity: {
+            "current_task": task_edge[1],
+            "navigation_init_state_dist": {
+                "states": [[[0, 0]]],
+                "probs": [1.0],
+            },
+        },
+    )
+
+    class FakeRunner:
+        def __init__(self):
+            self.env = SimpleNamespace(terminate_on_task_completed=False)
+            self.mac = SimpleNamespace(
+                msg_budget_per_agent=-1,
+                loaded_weights=[],
+                budgets_seen=[],
+            )
+
+            def load_models(weights):
+                self.mac.loaded_weights.append(weights["agent.weight"].item())
+
+            self.mac.load_models = load_models
+
+        def _step(self, actions):
+            return actions
+
+        def run(self, **_kwargs):
+            self.mac.budgets_seen.append(self.mac.msg_budget_per_agent)
+            return {
+                "final_info": {
+                    "task_completed": True,
+                    "final_state": [[3, 4]],
+                }
+            }
+
+        def close_env(self):
+            return None
+
+    runner = FakeRunner()
+    from src.simulation.project_rollout import _DemoLogger
+
+    adapter = GymnasiumProjectAdapter(
+        args=SimpleNamespace(
+            device="cpu",
+            low_level_policy_strategy="per_comms_level",
+        ),
+        runner=runner,
+        artifacts=tuple(artifacts),
+        logger=_DemoLogger(tmp_path),
+        record_video=False,
+    )
+
+    adapter.run_option((0, 1), 0.0, (1, 2), step_index=0)
+    adapter.run_option((0, 1), 1.0, (1, 2), step_index=1)
+
+    assert runner.mac.loaded_weights == [0.0, 1.0]
+    assert runner.mac.budgets_seen == [0, 1]
+    adapter.close()
 
 
 def test_gymnasium_adapter_reports_missing_option(tmp_path):

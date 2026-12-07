@@ -9,6 +9,7 @@ be stopped 1 at a time.
 """
 
 import argparse
+import ast
 import datetime
 import json
 import shlex
@@ -35,6 +36,8 @@ from src.experiments.slurm_config import (
 )
 from src.main import main
 from src.simulation.hierarchical_config import (
+    LowLevelMode,
+    LowLevelPolicyStrategy,
     UnifiedRunIdentity,
     extract_unified_hierarchical_config,
     is_unified_hierarchical_scenario,
@@ -900,22 +903,42 @@ class GridSearch(object):
 
     def _print_ray_cluster_runners(
         self,
-        estimates: dict[int, float],
+        estimates: dict[int | tuple[int, int], float],
         n_runs: int,
         host_memory: dict[str, dict[str, float]],
     ) -> None:
         if self.ray_cluster is None:
             raise RuntimeError("Ray cluster was not initialized")
+        normalized_estimates = [
+            (key, 1, estimate) if isinstance(key, int) else (*key, estimate)
+            for key, estimate in estimates.items()
+        ]
         print("Ray cluster runners:")
-        print("  RAM estimate from the worksheet (incremental per runner):")
-        for batch_size, estimated_ram_gb in estimates.items():
-            print(f"    batch_size_run={batch_size}: ~{estimated_ram_gb:.0f} GB")
-        conservative_batch_size, conservative_ram_gb = max(
-            estimates.items(), key=lambda estimate: estimate[1]
+        print(
+            "  RAM estimate from the worksheet (incremental per runner; "
+            "includes per-comms-level workers):"
+        )
+        for batch_size, worker_count, estimated_ram_gb in normalized_estimates:
+            worker_suffix = (
+                f", per_comms_level_workers={worker_count}" if worker_count > 1 else ""
+            )
+            print(
+                f"    batch_size_run={batch_size}{worker_suffix}: "
+                f"~{estimated_ram_gb:.0f} GB"
+            )
+        (
+            conservative_batch_size,
+            conservative_worker_count,
+            conservative_ram_gb,
+        ) = max(normalized_estimates, key=lambda estimate: estimate[2])
+        worker_suffix = (
+            f", per_comms_level_workers={conservative_worker_count}"
+            if conservative_worker_count > 1
+            else ""
         )
         print(
             f"  Largest estimate used for projections: "
-            f"batch_size_run={conservative_batch_size} "
+            f"batch_size_run={conservative_batch_size}{worker_suffix} "
             f"(~{conservative_ram_gb:.0f} GB per runner)."
         )
         print("  Per-host maxima may not occur simultaneously.")
@@ -942,7 +965,7 @@ class GridSearch(object):
 
     def _print_ram_estimate(self, scenarios: list[dict], n_runs: int) -> None:
         """Print empirical incremental RAM projections before experiment launch."""
-        batch_sizes = set()
+        estimates: dict[tuple[int, int], float] = {}
         for scenario in scenarios:
             batch_size = scenario.get("batch_size_run", 1)
             if isinstance(batch_size, (list, tuple)):
@@ -967,15 +990,15 @@ class GridSearch(object):
                 raise ValueError(
                     f"batch_size_run must be a positive integer, got {batch_size!r}."
                 )
-            batch_sizes.add(int(numeric_batch_size))
+            numeric_batch_size = int(numeric_batch_size)
+            worker_count = self._per_comms_level_worker_count(scenario)
+            estimate_key = (numeric_batch_size, worker_count)
+            estimate = estimate_runner_ram_gb(numeric_batch_size) * worker_count
+            estimates[estimate_key] = max(estimates.get(estimate_key, 0.0), estimate)
 
-        if not batch_sizes:
-            batch_sizes.add(1)
+        if not estimates:
+            estimates[(1, 1)] = estimate_runner_ram_gb(1)
 
-        estimates = {
-            batch_size: estimate_runner_ram_gb(batch_size)
-            for batch_size in sorted(batch_sizes)
-        }
         if self.args.computer == "ray-cluster":
             if self.ray_cluster is None:
                 raise RuntimeError("Ray cluster was not initialized")
@@ -987,17 +1010,33 @@ class GridSearch(object):
             "- RAM estimate from the parallelization worksheet "
             "(incremental per runner; piecewise linear):"
         )
-        for batch_size, estimated_ram_gb in estimates.items():
+        for (batch_size, worker_count), estimated_ram_gb in sorted(estimates.items()):
+            worker_suffix = (
+                f", per_comms_level_workers={worker_count}" if worker_count > 1 else ""
+            )
             print(
-                f"    batch_size_run={batch_size}: {estimated_ram_gb:.0f} GB per runner"
+                f"    batch_size_run={batch_size}{worker_suffix}: "
+                f"{estimated_ram_gb:.0f} GB per runner"
             )
 
-        conservative_batch_size, conservative_ram_gb = max(
-            estimates.items(), key=lambda estimate: estimate[1]
+        (
+            (
+                conservative_batch_size,
+                conservative_worker_count,
+            ),
+            conservative_ram_gb,
+        ) = max(
+            estimates.items(),
+            key=lambda estimate: estimate[1],
+        )
+        worker_suffix = (
+            f", per_comms_level_workers={conservative_worker_count}"
+            if conservative_worker_count > 1
+            else ""
         )
         print(
             f"- Capacity projections use the largest estimate: "
-            f"batch_size_run={conservative_batch_size} "
+            f"batch_size_run={conservative_batch_size}{worker_suffix} "
             f"({conservative_ram_gb:.0f} GB per runner)."
         )
 
@@ -1015,6 +1054,50 @@ class GridSearch(object):
                 available_gb,
                 total_gb,
             )
+
+    @staticmethod
+    def _per_comms_level_worker_count(scenario: dict) -> int:
+        """Return the concurrent fixed-budget workers represented by a scenario."""
+        hierarchical_config = extract_unified_hierarchical_config(scenario)
+        if (
+            hierarchical_config is None
+            or hierarchical_config.low_level_policy_strategy
+            != LowLevelPolicyStrategy.PER_COMMS_LEVEL
+            or hierarchical_config.low_level_mode != LowLevelMode.TRAIN
+        ):
+            return 1
+
+        capacity_value = scenario.get("msg_budget_per_agent")
+        if capacity_value is None:
+            # The runner defaults to a single capacity when none is configured.
+            n_comms_levels = 1
+        else:
+            if isinstance(capacity_value, str):
+                try:
+                    capacity_value = ast.literal_eval(capacity_value)
+                except (ValueError, SyntaxError):
+                    capacity_value = (
+                        capacity_value.strip("[](){}").replace(",", " ").split()
+                    )
+            capacity_values = (
+                capacity_value
+                if isinstance(capacity_value, (list, tuple, set))
+                else [capacity_value]
+            )
+            try:
+                n_comms_levels = len({float(value) for value in capacity_values})
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError(
+                    "Invalid msg_budget_per_agent values in unified scenario: "
+                    f"{capacity_value!r}"
+                ) from error
+            if n_comms_levels < 1:
+                raise ValueError(
+                    "Unified per_comms_level scenario must configure at least "
+                    "one communication capacity."
+                )
+
+        return hierarchical_config.resolve_per_comms_level_workers(n_comms_levels)
 
     @staticmethod
     def _print_ram_projection(

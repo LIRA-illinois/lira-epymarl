@@ -25,11 +25,19 @@ class LowLevelMode(str, Enum):
     EVALUATION_ONLY = "evaluation_only"
 
 
+class LowLevelPolicyStrategy(str, Enum):
+    FULL_CONDITIONAL = "full_conditional"
+    PER_COMMS_LEVEL = "per_comms_level"
+
+
 @dataclass(frozen=True)
 class UnifiedHierarchicalConfig:
     task_sequence: tuple[tuple[int, int], ...]
     policy_scope: HierarchicalPolicyScope = (
         HierarchicalPolicyScope.SHARED_ACROSS_CONTEXTS
+    )
+    low_level_policy_strategy: LowLevelPolicyStrategy = (
+        LowLevelPolicyStrategy.FULL_CONDITIONAL
     )
     pg_values: tuple[float, ...] = (0.95,)
     epsilon_est: float = 0.05
@@ -50,6 +58,7 @@ class UnifiedHierarchicalConfig:
         80_000,
         100_000,
     )
+    per_comms_level_workers: int | None = None
 
     def __post_init__(self) -> None:
         edges = tuple((int(edge[0]), int(edge[1])) for edge in self.task_sequence)
@@ -113,6 +122,12 @@ class UnifiedHierarchicalConfig:
                 "low_level_mode",
                 LowLevelMode(self.low_level_mode),
             )
+        if isinstance(self.low_level_policy_strategy, str):
+            object.__setattr__(
+                self,
+                "low_level_policy_strategy",
+                LowLevelPolicyStrategy(self.low_level_policy_strategy),
+            )
         if (
             self.low_level_mode
             in (
@@ -149,6 +164,15 @@ class UnifiedHierarchicalConfig:
             raise TypeError(
                 "Unified hierarchical max_iterations must be a positive integer."
             )
+        if self.per_comms_level_workers is not None and (
+            not isinstance(self.per_comms_level_workers, int)
+            or isinstance(self.per_comms_level_workers, bool)
+            or self.per_comms_level_workers < 1
+        ):
+            raise TypeError(
+                "Unified hierarchical per_comms_level_workers must be a "
+                "positive integer or null for automatic sizing."
+            )
         object.__setattr__(self, "epsilon_est", epsilon_est)
         object.__setattr__(self, "beta", beta)
 
@@ -180,8 +204,7 @@ class UnifiedHierarchicalConfig:
         ):
             raise TypeError("Unified hierarchical held_out_episodes must be positive.")
         if self.resume_timestep is not None and (
-            not isinstance(self.resume_timestep, int)
-            or self.resume_timestep < 0
+            not isinstance(self.resume_timestep, int) or self.resume_timestep < 0
         ):
             raise TypeError(
                 "Unified hierarchical resume_timestep must be a non-negative integer."
@@ -190,17 +213,12 @@ class UnifiedHierarchicalConfig:
             self.resume == HierarchicalResumeMode.SPECIFIC_TIMESTEP
             and self.resume_timestep is None
         ):
-            raise ValueError(
-                "Specific-timestep resume requires resume_timestep."
-            )
+            raise ValueError("Specific-timestep resume requires resume_timestep.")
 
         contexts = tuple(str(context) for context in self.contexts)
         if len(set(contexts)) != len(contexts):
             raise ValueError("Unified hierarchical contexts must be unique.")
-        if (
-            self.policy_scope == HierarchicalPolicyScope.PER_CONTEXT
-            and not contexts
-        ):
+        if self.policy_scope == HierarchicalPolicyScope.PER_CONTEXT and not contexts:
             raise ValueError(
                 "Per-context unified hierarchical policy requires contexts."
             )
@@ -227,6 +245,17 @@ class UnifiedHierarchicalConfig:
     @property
     def delta_p(self) -> float:
         return 1.0 - (1.0 - self.epsilon_est) ** self.n_max
+
+    def resolve_per_comms_level_workers(self, n_comms_levels: int) -> int:
+        """Resolve automatic worker sizing and cap it to available budgets."""
+        if (
+            not isinstance(n_comms_levels, int)
+            or isinstance(n_comms_levels, bool)
+            or n_comms_levels < 1
+        ):
+            raise ValueError("n_comms_levels must be a positive integer.")
+        requested = self.per_comms_level_workers or n_comms_levels
+        return min(requested, n_comms_levels)
 
     def validate_calibration_count(self, m_est: int) -> None:
         if not isinstance(m_est, int) or m_est < 1:
@@ -287,6 +316,12 @@ class UnifiedHierarchicalConfig:
                     HierarchicalPolicyScope.SHARED_ACROSS_CONTEXTS.value,
                 )
             ),
+            low_level_policy_strategy=LowLevelPolicyStrategy(
+                value.get(
+                    "low_level_policy_strategy",
+                    LowLevelPolicyStrategy.FULL_CONDITIONAL.value,
+                )
+            ),
             pg_values=tuple(pg_values),
             epsilon_est=float(
                 value.get(
@@ -318,9 +353,7 @@ class UnifiedHierarchicalConfig:
             ),
             max_iterations=int(value.get("max_iterations", 20)),
             resume=HierarchicalResumeMode(value.get("resume", "latest")),
-            low_level_mode=LowLevelMode(
-                value.get("low_level_mode", "train")
-            ),
+            low_level_mode=LowLevelMode(value.get("low_level_mode", "train")),
             held_out_episodes=(
                 None
                 if value.get("held_out_episodes") is None
@@ -338,12 +371,18 @@ class UnifiedHierarchicalConfig:
                     (20_000, 40_000, 60_000, 80_000, 100_000),
                 )
             ),
+            per_comms_level_workers=(
+                None
+                if value.get("per_comms_level_workers") is None
+                else int(value["per_comms_level_workers"])
+            ),
         )
 
     def to_dict(self) -> dict:
         return {
             "task_sequence": [list(edge) for edge in self.task_sequence],
             "policy_scope": self.policy_scope.value,
+            "low_level_policy_strategy": self.low_level_policy_strategy.value,
             "pg_values": list(self.pg_values),
             "epsilon_est": self.epsilon_est,
             "beta": self.beta,
@@ -357,6 +396,7 @@ class UnifiedHierarchicalConfig:
             "contexts": list(self.contexts),
             "resume_timestep": self.resume_timestep,
             "mock_evaluation_times": list(self.mock_evaluation_times),
+            "per_comms_level_workers": self.per_comms_level_workers,
         }
 
 

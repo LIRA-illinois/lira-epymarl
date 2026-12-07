@@ -12,6 +12,7 @@ from src.simulation.policy_artifacts import (
     find_option_policy_artifact,
     load_option_policy_artifact,
     load_option_policy_weights_artifact,
+    per_comms_level_policy_config_hash,
     read_option_policy_manifest,
     save_option_policy_artifact,
     save_shared_option_policy_weights_artifacts,
@@ -158,3 +159,15 @@ def test_shared_policy_artifact_saves_one_weights_file_for_all_settings(tmp_path
             loaded_weights["agent.weight"],
             expected_weights["agent.weight"],
         )
+
+
+def test_per_comms_level_policy_hashes_are_capacity_specific():
+    assert per_comms_level_policy_config_hash(0) != (
+        per_comms_level_policy_config_hash(1)
+    )
+    assert per_comms_level_policy_config_hash(1.0) == (
+        per_comms_level_policy_config_hash(1)
+    )
+
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        per_comms_level_policy_config_hash(-1)

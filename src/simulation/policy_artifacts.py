@@ -18,10 +18,19 @@ from src.simulation.hierarchical_types import (
 )
 
 SHARED_CONDITIONAL_POLICY_CONFIG_HASH = "shared-conditional-v1"
+PER_COMMS_LEVEL_POLICY_CONFIG_PREFIX = "per-comms-level-v1-budget-"
 
 
 def _capacity_token(capacity: float) -> str:
     return f"{float(capacity):g}".replace("-", "m").replace(".", "p")
+
+
+def per_comms_level_policy_config_hash(capacity: float) -> str:
+    """Return a distinct artifact identity for one fixed communication budget."""
+    capacity = float(capacity)
+    if not math.isfinite(capacity) or capacity < 0.0:
+        raise ValueError("Communication capacity must be finite and non-negative.")
+    return f"{PER_COMMS_LEVEL_POLICY_CONFIG_PREFIX}{_capacity_token(capacity)}"
 
 
 def _state_hash(distribution: StateDistribution) -> str:

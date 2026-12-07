@@ -20,8 +20,10 @@ import yaml
 
 from src.components.mapf_planner import PrioritizedBFSPlanner
 from src.simulation.build import build_sim
+from src.simulation.hierarchical_config import LowLevelPolicyStrategy
 from src.simulation.hierarchical_types import LowLevelPolicyArtifact
 from src.simulation.policy_artifacts import (
+    PER_COMMS_LEVEL_POLICY_CONFIG_PREFIX,
     SHARED_CONDITIONAL_POLICY_CONFIG_HASH,
     load_option_policy_weights_artifact,
     read_option_policy_manifest,
@@ -79,9 +81,7 @@ class ProjectPolicyController:
             "action_probability",
         }
         missing_task = required_task_columns - set(task_policy.columns)
-        missing_capacity = required_capacity_columns - set(
-            communication_policy.columns
-        )
+        missing_capacity = required_capacity_columns - set(communication_policy.columns)
         if missing_task or missing_capacity:
             raise ValueError(
                 "Synthesized policy is missing required columns: "
@@ -89,7 +89,9 @@ class ProjectPolicyController:
                 f"communication={sorted(missing_capacity)}."
             )
         if task_policy.empty or communication_policy.empty:
-            raise ValueError("Synthesized task and communication policies cannot be empty.")
+            raise ValueError(
+                "Synthesized task and communication policies cannot be empty."
+            )
 
         self.task_policy = task_policy.copy()
         self.communication_policy = communication_policy.copy()
@@ -134,9 +136,7 @@ def _build_mock_project_controller(
     raw_task_edges = getattr(args, "subtask_contexts", None)
     if not raw_task_edges:
         raise ValueError("Mock project policy requires configured task edges.")
-    task_edges = [
-        tuple(int(state) for state in edge) for edge in raw_task_edges
-    ]
+    task_edges = [tuple(int(state) for state in edge) for edge in raw_task_edges]
     sources = {start for start, _ in task_edges}
     destinations = {end for _, end in task_edges}
     roots = sources - destinations
@@ -176,7 +176,9 @@ def _build_mock_project_controller(
 
     capacities = getattr(args, "msg_budget_per_agent", ())
     if not capacities:
-        raise ValueError("Mock project policy requires at least one communication budget.")
+        raise ValueError(
+            "Mock project policy requires at least one communication budget."
+        )
     capacity = float(max(capacities))
     task_policy = pd.DataFrame(
         [
@@ -238,10 +240,7 @@ def load_project_policy(
     if not context_id or Path(context_id).name != context_id:
         raise ValueError("context_id must be a non-empty path component.")
     candidate_dir = (
-        root
-        / f"seed_{int(seed)}"
-        / f"context_{context_id}"
-        / f"pg_{float(pg):.2f}"
+        root / f"seed_{int(seed)}" / f"context_{context_id}" / f"pg_{float(pg):.2f}"
     ).resolve()
     if not candidate_dir.is_relative_to(root):
         raise ValueError("Resolved high-level candidate path escapes artifact_root.")
@@ -507,9 +506,20 @@ class GymnasiumProjectAdapter:
         self.record_video = record_video
         self.mock_fail_after = mock_fail_after
         self.mock_failure_delay_steps = mock_failure_delay_steps
-        self.artifacts: dict[tuple[tuple[int, int], float, tuple[int, ...]], LowLevelPolicyArtifact] = {}
+        self.per_comms_level_policies = (
+            getattr(args, "low_level_policy_strategy", None)
+            == LowLevelPolicyStrategy.PER_COMMS_LEVEL.value
+        )
+        self.artifacts: dict[
+            tuple[tuple[int, int], float, tuple[int, ...]], LowLevelPolicyArtifact
+        ] = {}
         for artifact in artifacts:
-            if artifact.config_hash != SHARED_CONDITIONAL_POLICY_CONFIG_HASH:
+            is_compatible = (
+                artifact.config_hash.startswith(PER_COMMS_LEVEL_POLICY_CONFIG_PREFIX)
+                if self.per_comms_level_policies
+                else artifact.config_hash == SHARED_CONDITIONAL_POLICY_CONFIG_HASH
+            )
+            if not is_compatible:
                 continue
             start_states = artifact.initial_state_distribution.states
             if len(start_states) != 1:
@@ -523,13 +533,9 @@ class GymnasiumProjectAdapter:
             if previous is None or artifact.timestep > previous.timestep:
                 self.artifacts[key] = artifact
         self.mock_policy = mock_policy
-        self.mock_planner = (
-            _MockShortestPathPlanner(mock_seed) if mock_policy else None
-        )
+        self.mock_planner = _MockShortestPathPlanner(mock_seed) if mock_policy else None
         if not self.artifacts and not mock_policy:
-            raise FileNotFoundError(
-                "No shared conditional MAIC policy artifacts were found."
-            )
+            raise FileNotFoundError("No compatible MAIC policy artifacts were found.")
         self.shared_policy_artifact: LowLevelPolicyArtifact | None = None
         self._previous_termination = getattr(
             getattr(runner, "env", None),
@@ -570,12 +576,9 @@ class GymnasiumProjectAdapter:
             raise ValueError(
                 f"Initial-state probabilities for task {task_edge} must sum to 1."
             )
-        index = int(
-            rng.choice(len(states), p=probabilities / probabilities.sum())
-        )
+        index = int(rng.choice(len(states), p=probabilities / probabilities.sum()))
         return tuple(
-            int(value)
-            for value in np.asarray(states[index]).reshape(-1).tolist()
+            int(value) for value in np.asarray(states[index]).reshape(-1).tolist()
         )
 
     def run_option(
@@ -599,11 +602,17 @@ class GymnasiumProjectAdapter:
                     f"task={task_edge}, capacity={communication_capacity:g}, "
                     f"start_state={initial_state}."
                 )
-            if self.shared_policy_artifact is None:
+            if (
+                self.shared_policy_artifact is None
+                or self.shared_policy_artifact.checkpoint_path
+                != artifact.checkpoint_path
+            ):
                 self.runner.mac.load_models(
                     load_option_policy_weights_artifact(artifact)
                 )
                 self.shared_policy_artifact = artifact
+            if self.per_comms_level_policies:
+                self.runner.mac.msg_budget_per_agent = int(communication_capacity)
 
         options = _navigation_reset_options(
             self.args,
@@ -679,6 +688,7 @@ class GymnasiumProjectAdapter:
                 t_env=step_index,
             )
         if self.mock_policy:
+
             def select_mock_actions(*_args, **_kwargs):
                 if self.mock_planner is None:
                     raise RuntimeError("The mock shortest-path planner was not set.")
@@ -717,8 +727,7 @@ class GymnasiumProjectAdapter:
         final_state = final_info.get("final_state")
         if final_state is not None:
             final_state = tuple(
-                int(value)
-                for value in np.asarray(final_state).reshape(-1).tolist()
+                int(value) for value in np.asarray(final_state).reshape(-1).tolist()
             )
         succeeded = bool(final_info.get("task_completed", False))
         if self.mock_policy and not succeeded:
@@ -754,8 +763,7 @@ def _unflatten_joint_state(state: tuple[int, ...]) -> list[list[int]]:
             "A team-navigation joint state must contain two coordinates per agent."
         )
     return [
-        [int(state[index]), int(state[index + 1])]
-        for index in range(0, len(state), 2)
+        [int(state[index]), int(state[index + 1])] for index in range(0, len(state), 2)
     ]
 
 
@@ -843,8 +851,7 @@ class _MockShortestPathPlanner:
             if goal_positions.size == 0:
                 continue
             goal = tuple(
-                int(value)
-                for value in goal_positions.reshape(-1, 2)[0].tolist()
+                int(value) for value in goal_positions.reshape(-1, 2)[0].tolist()
             )
             dx, dy = action_deltas.get(int(action), (0, 0))
             next_position = (int(agent.pos[0]) + dx, int(agent.pos[1]) + dy)
@@ -853,8 +860,12 @@ class _MockShortestPathPlanner:
         return safe_actions
 
     def _assign_goals(self, env) -> None:
-        one_to_one = getattr(env, "_active_goal_assignment", "per_agent") == "one_to_one"
-        remaining_goals = list(env._active_navigation_goal_positions) if one_to_one else []
+        one_to_one = (
+            getattr(env, "_active_goal_assignment", "per_agent") == "one_to_one"
+        )
+        remaining_goals = (
+            list(env._active_navigation_goal_positions) if one_to_one else []
+        )
         for agent in env.agents:
             raw_goals = (
                 remaining_goals
@@ -862,8 +873,7 @@ class _MockShortestPathPlanner:
                 else agent.task_goals.get(env.current_task, ())
             )
             goals = [
-                tuple(int(coordinate) for coordinate in goal)
-                for goal in raw_goals
+                tuple(int(coordinate) for coordinate in goal) for goal in raw_goals
             ]
             if not goals:
                 goals = [tuple(int(coordinate) for coordinate in agent.pos)]
@@ -896,7 +906,12 @@ class _MockShortestPathPlanner:
                 remaining_goals.remove(selected_goal)
 
 
-def _load_run_args(config_path: str | Path, rollout_seed: int, device: str):
+def _load_run_args(
+    config_path: str | Path,
+    rollout_seed: int,
+    device: str,
+    low_level_policy_strategy: str = LowLevelPolicyStrategy.FULL_CONDITIONAL.value,
+):
     with Path(config_path).open("r", encoding="utf-8") as config_file:
         raw_config = yaml.safe_load(config_file)
     if not isinstance(raw_config, dict):
@@ -905,7 +920,9 @@ def _load_run_args(config_path: str | Path, rollout_seed: int, device: str):
     for key, entry in raw_config.items():
         if str(key).startswith("_"):
             continue
-        values[key] = entry["value"] if isinstance(entry, dict) and "value" in entry else entry
+        values[key] = (
+            entry["value"] if isinstance(entry, dict) and "value" in entry else entry
+        )
     for key in ("lr", "optim_alpha", "optim_eps"):
         value = values.get(key)
         if isinstance(value, str):
@@ -939,8 +956,7 @@ def _load_run_args(config_path: str | Path, rollout_seed: int, device: str):
             "Saved run config must include msg_budget_per_agent as a non-empty list."
         )
     if any(
-        isinstance(capacity, bool)
-        or not isinstance(capacity, (int, np.integer))
+        isinstance(capacity, bool) or not isinstance(capacity, (int, np.integer))
         for capacity in raw_capacities
     ):
         raise TypeError("Communication capacities must be integer message budgets.")
@@ -976,11 +992,41 @@ def _load_run_args(config_path: str | Path, rollout_seed: int, device: str):
     args.n_test_replays_save = 0
     args.render = False
     args.live_render = False
-    args.condition_on_msg_budget = True
+    try:
+        policy_strategy = LowLevelPolicyStrategy(low_level_policy_strategy)
+    except ValueError as error:
+        raise ValueError(
+            f"Unsupported low-level policy strategy: {low_level_policy_strategy!r}."
+        ) from error
+    args.low_level_policy_strategy = policy_strategy.value
+    args.condition_on_msg_budget = (
+        policy_strategy == LowLevelPolicyStrategy.FULL_CONDITIONAL
+    )
     args.condition_on_subtask = True
     args.subtask_contexts = task_edges
-    args.unique_policy_per_msg_budget = False
+    args.unique_policy_per_msg_budget = (
+        policy_strategy == LowLevelPolicyStrategy.PER_COMMS_LEVEL
+    )
     return args
+
+
+def _load_low_level_policy_strategy(
+    artifact_root: str | Path | None,
+) -> LowLevelPolicyStrategy:
+    if artifact_root is None:
+        return LowLevelPolicyStrategy.FULL_CONDITIONAL
+    config_path = Path(artifact_root) / "hierarchical_config.json"
+    if not config_path.is_file():
+        return LowLevelPolicyStrategy.FULL_CONDITIONAL
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise TypeError("Saved hierarchical config must contain a JSON object.")
+    return LowLevelPolicyStrategy(
+        config.get(
+            "low_level_policy_strategy",
+            LowLevelPolicyStrategy.FULL_CONDITIONAL.value,
+        )
+    )
 
 
 def _seed_rollout_randomness(seed: int) -> None:
@@ -1015,7 +1061,17 @@ def run_gymnasium_project_demo(
     _seed_rollout_randomness(rollout_seed)
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    run_args = _load_run_args(config_path, rollout_seed, device)
+    policy_strategy = (
+        _load_low_level_policy_strategy(artifact_root)
+        if not mock_policy
+        else LowLevelPolicyStrategy.FULL_CONDITIONAL
+    )
+    run_args = _load_run_args(
+        config_path,
+        rollout_seed,
+        device,
+        policy_strategy.value,
+    )
     if mock_policy:
         controller, task_route, mock_capacity = _build_mock_project_controller(
             run_args,
@@ -1045,11 +1101,7 @@ def run_gymnasium_project_demo(
     )
     run_args.run_name = run_args.unique_token
 
-    artifacts = (
-        ()
-        if mock_policy
-        else read_option_policy_manifest(artifact_root, seed)
-    )
+    artifacts = () if mock_policy else read_option_policy_manifest(artifact_root, seed)
     if not mock_policy and not artifacts:
         raise FileNotFoundError(
             f"No low-level option-policy artifacts found for seed {seed} "
@@ -1158,10 +1210,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--mock-failure-delay-steps requires --mock-fail-after.")
     if args.mock_fail_after is not None and args.mock_fail_after < 0:
         parser.error("--mock-fail-after must be non-negative.")
-    if (
-        args.mock_failure_delay_steps is not None
-        and args.mock_failure_delay_steps < 1
-    ):
+    if args.mock_failure_delay_steps is not None and args.mock_failure_delay_steps < 1:
         parser.error("--mock-failure-delay-steps must be positive.")
     summary = run_gymnasium_project_demo(
         config_path=args.config,
