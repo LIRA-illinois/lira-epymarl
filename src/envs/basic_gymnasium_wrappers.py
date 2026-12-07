@@ -308,6 +308,11 @@ class HLMDPEnvWrapper(gym.Wrapper):
             if has_position_states:
                 ll_options["navigation_init_state_dist"] = init_state_dist
 
+        if "project_route_hazard_checked" in options:
+            ll_options["project_route_hazard_checked"] = options[
+                "project_route_hazard_checked"
+            ]
+
         _, hl_info = self.hlmdp.reset(seed=seed, options=hl_options)
         ll_obs, ll_info = self.env.reset(seed=seed, options=ll_options)
 

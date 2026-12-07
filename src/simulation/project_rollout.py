@@ -45,6 +45,7 @@ class OptionRollout:
     actions: tuple[tuple[int, ...], ...]
     checkpoint_path: str
     videos: tuple[str, ...] = ()
+    route_hazard_checked: bool = False
 
 
 class ProjectRolloutAdapter(Protocol):
@@ -61,6 +62,7 @@ class ProjectRolloutAdapter(Protocol):
         communication_capacity: float,
         initial_state: tuple[int, ...],
         step_index: int,
+        project_route_hazard_checked: bool = False,
     ) -> OptionRollout: ...
 
 
@@ -299,6 +301,7 @@ def run_project_rollout(
     state = controller.root_state
     initial_state = None
     final_joint_state = None
+    route_hazard_checked = False
     records = []
     with trace_path.open("w", encoding="utf-8") as trace_file:
         write_record(
@@ -308,6 +311,7 @@ def run_project_rollout(
                 "root_state": state,
                 "goal_states": sorted(controller.goal_states),
                 "rollout_seed": int(rollout_seed),
+                "route_hazard_checked": route_hazard_checked,
                 "metadata": metadata or {},
             },
         )
@@ -323,6 +327,7 @@ def run_project_rollout(
                     ),
                     "n_subtasks": len(records),
                     "rollout_seed": int(rollout_seed),
+                    "route_hazard_checked": route_hazard_checked,
                     "trace_path": str(trace_path),
                 }
                 write_record(trace_file, {"event": "project_finished", **summary})
@@ -340,6 +345,10 @@ def run_project_rollout(
                 decision.communication_capacity,
                 initial_state,
                 step_index,
+                project_route_hazard_checked=route_hazard_checked,
+            )
+            route_hazard_checked = (
+                route_hazard_checked or outcome.route_hazard_checked
             )
             record = {
                 "event": "subtask_finished",
@@ -349,6 +358,7 @@ def run_project_rollout(
                 "communication_capacity": decision.communication_capacity,
                 "initial_state": list(initial_state),
                 "succeeded": outcome.succeeded,
+                "route_hazard_checked": route_hazard_checked,
                 "final_state": (
                     list(outcome.final_state)
                     if outcome.final_state is not None
@@ -372,6 +382,7 @@ def run_project_rollout(
                     ),
                     "n_subtasks": len(records),
                     "rollout_seed": int(rollout_seed),
+                    "route_hazard_checked": route_hazard_checked,
                     "trace_path": str(trace_path),
                 }
                 write_record(trace_file, {"event": "project_finished", **summary})
@@ -587,6 +598,7 @@ class GymnasiumProjectAdapter:
         communication_capacity: float,
         initial_state: tuple[int, ...],
         step_index: int,
+        project_route_hazard_checked: bool = False,
     ) -> OptionRollout:
         artifact_key = (
             task_edge,
@@ -623,6 +635,7 @@ class GymnasiumProjectAdapter:
             "states": [_unflatten_joint_state(initial_state)],
             "probs": [1.0],
         }
+        options["project_route_hazard_checked"] = project_route_hazard_checked
         if self.mock_planner is not None:
             failure_delay_steps = (
                 self.mock_failure_delay_steps
@@ -724,6 +737,12 @@ class GymnasiumProjectAdapter:
             final_info = final_infos[-1] if final_infos else None
         if final_info is None:
             raise RuntimeError("Gymnasium runner returned no terminal episode info.")
+        route_hazard_checked = final_info.get("route_hazard_checked")
+        if not isinstance(route_hazard_checked, (bool, np.bool_)):
+            raise TypeError(
+                "Gymnasium runner terminal info did not report "
+                "route_hazard_checked as a boolean."
+            )
         final_state = final_info.get("final_state")
         if final_state is not None:
             final_state = tuple(
@@ -744,6 +763,7 @@ class GymnasiumProjectAdapter:
                 else "mock_policy:prioritized_bfs"
             ),
             videos=tuple(self.logger.video_paths[video_start:]),
+            route_hazard_checked=bool(route_hazard_checked),
         )
 
     def close(self) -> None:

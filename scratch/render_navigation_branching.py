@@ -8,6 +8,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import yaml
+from matplotlib.patches import Rectangle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +26,10 @@ def render_navigation_tasks(
 
     config = yaml.safe_load(config_path.read_text())
     tasks = config["tasks"]
-    transitions = [(task["from_state"], task["to_state"]) for task in tasks]
+    tasks_by_transition = {
+        (task["from_state"], task["to_state"]): task for task in tasks
+    }
+    transitions = list(tasks_by_transition)
     configured_n_agents = n_agents or config.get("n_agents")
     if configured_n_agents is None:
         if tasks[0].get("goal_assignment") == "shared_goal_set":
@@ -47,12 +51,18 @@ def render_navigation_tasks(
                 seed=seed,
                 options={"navigation_task_transition": transition},
             )
-            frame = env.render()
+            frame = env.render_grid()
             if frame is None:
                 raise RuntimeError(
                     f"Environment returned no image for transition {transition}."
                 )
-            frames.append((transition, frame))
+            frames.append((transition, frame, tasks_by_transition[transition]))
+        render_extent = (
+            -0.5,
+            env.width - 0.5,
+            env.height - 0.5,
+            -0.5,
+        )
     finally:
         env.close()
 
@@ -66,15 +76,39 @@ def render_navigation_tasks(
         squeeze=False,
     )
 
-    for ax, (transition, frame) in zip(axes.flat, frames):
-        ax.imshow(frame)
-        ax.set_title(f"Task {transition[0]} -> {transition[1]}")
+    for ax, (transition, frame, task) in zip(axes.flat, frames):
+        ax.imshow(frame, origin="upper", extent=render_extent)
+        title = f"Task {transition[0]} -> {transition[1]}"
+        failure_region = task.get("failure_region")
+        if failure_region is not None:
+            x_min, x_max = failure_region["x"]
+            y_min, y_max = failure_region["y"]
+            ax.add_patch(
+                Rectangle(
+                    (x_min - 0.5, y_min - 0.5),
+                    x_max - x_min + 1,
+                    y_max - y_min + 1,
+                    facecolor="red",
+                    edgecolor="darkred",
+                    alpha=0.15,
+                    hatch="///",
+                    linewidth=2,
+                )
+            )
+            title += (
+                f" | DANGER {task.get('failure_probability', 0):.0%}"
+                " once/team"
+            )
+        ax.set_title(title)
         ax.axis("off")
 
     for ax in axes.flat[len(frames) :]:
         ax.axis("off")
 
-    fig.suptitle("Navigation branching goal positions", fontsize=18)
+    fig.suptitle(
+        "Navigation tasks (hatched red = route hazard)",
+        fontsize=18,
+    )
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, bbox_inches="tight")

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import torch as th
 
+from src.envs.basic_gymnasium_wrappers import HLMDPEnvWrapper
 from src.simulation.hierarchical_types import (
     LowLevelPolicyArtifact,
     StateDistribution,
@@ -96,6 +97,7 @@ class _ChainAdapter:
     def __init__(self):
         self.calls = []
         self.sampled_states = []
+        self.route_hazard_inputs = []
 
     def sample_initial_state(self, task_edge, communication_capacity, rng):
         state = (int(rng.integers(0, 1000)), 1)
@@ -108,14 +110,17 @@ class _ChainAdapter:
         communication_capacity,
         initial_state,
         step_index,
+        project_route_hazard_checked=False,
     ):
         self.calls.append((task_edge, communication_capacity, initial_state))
+        self.route_hazard_inputs.append(project_route_hazard_checked)
         final_state = (3, 4) if step_index == 0 else (5, 6)
         return OptionRollout(
             succeeded=True,
             final_state=final_state,
             actions=((0, 1),),
             checkpoint_path=f"checkpoint-{step_index}",
+            route_hazard_checked=step_index == 0 or project_route_hazard_checked,
         )
 
 
@@ -277,6 +282,9 @@ def test_project_rollout_carries_state_and_writes_trace(tmp_path):
     assert summaries[0]["final_joint_state"] == [5, 6]
     assert summaries[0]["n_subtasks"] == 2
     assert adapters[0].sampled_states == adapters[1].sampled_states
+    assert adapters[0].route_hazard_inputs == [False, True]
+    assert adapters[1].route_hazard_inputs == [False, True]
+    assert summaries[0]["route_hazard_checked"] is True
     assert adapters[0].calls == [
         ((0, 1), 1.0, adapters[0].sampled_states[0][2]),
         ((1, 2), 1.0, (3, 4)),
@@ -295,6 +303,7 @@ def test_project_rollout_carries_state_and_writes_trace(tmp_path):
         "project_finished",
     ]
     assert trace[1]["actions"] == [[0, 1]]
+    assert trace[1]["route_hazard_checked"] is True
     assert trace[2]["initial_state"] == [3, 4]
     assert trace[-1]["final_joint_state"] == [5, 6]
 
@@ -309,8 +318,10 @@ def test_project_rollout_stops_after_failed_option(tmp_path):
             communication_capacity,
             initial_state,
             step_index,
+            project_route_hazard_checked=False,
         ):
             self.calls.append((task_edge, communication_capacity, initial_state))
+            self.route_hazard_inputs.append(project_route_hazard_checked)
             return OptionRollout(
                 succeeded=False,
                 final_state=None,
@@ -328,6 +339,32 @@ def test_project_rollout_stops_after_failed_option(tmp_path):
     assert summary["status"] == "failure"
     assert summary["final_project_state"] == 0
     assert summary["n_subtasks"] == 1
+    assert summary["route_hazard_checked"] is False
+
+
+def test_hlmdp_wrapper_forwards_project_hazard_latch():
+    class FakeEnv:
+        def reset(self, seed=None, options=None):
+            self.reset_options = options
+            return "observation", {}
+
+    class FakeHLMDP:
+        @staticmethod
+        def reset(seed=None, options=None):
+            return None, {}
+
+    wrapper = SimpleNamespace(
+        env=FakeEnv(),
+        hlmdp=FakeHLMDP(),
+        _active_navigation_task=None,
+    )
+
+    HLMDPEnvWrapper.reset(
+        wrapper,
+        options={"project_route_hazard_checked": True},
+    )
+
+    assert wrapper.env.reset_options["project_route_hazard_checked"] is True
 
 
 def test_mock_fail_after_successful_subtask_records_delayed_failure(
@@ -410,6 +447,7 @@ def test_mock_fail_after_successful_subtask_records_delayed_failure(
                 "final_info": {
                     "task_completed": completed,
                     "final_state": [list(self.env.agents[0].pos)],
+                    "route_hazard_checked": False,
                 }
             }
 
@@ -596,6 +634,7 @@ def test_gymnasium_adapter_runs_exact_matching_option(monkeypatch, tmp_path):
                 "final_info": {
                     "task_completed": True,
                     "final_state": [[3, 4]],
+                    "route_hazard_checked": True,
                 }
             }
 
@@ -614,11 +653,19 @@ def test_gymnasium_adapter_runs_exact_matching_option(monkeypatch, tmp_path):
         record_video=True,
     )
 
-    result = adapter.run_option((0, 1), 1.0, (1, 2), step_index=0)
+    result = adapter.run_option(
+        (0, 1),
+        1.0,
+        (1, 2),
+        step_index=0,
+        project_route_hazard_checked=True,
+    )
 
     assert result.succeeded
     assert result.final_state == (3, 4)
     assert result.actions == ((0, 1),)
+    assert result.route_hazard_checked is True
+    assert runner.reset_options["project_route_hazard_checked"] is True
     assert runner.env._pre_step_hl_actions == {
         "chosen_next_state": 1,
         "comms_budget": 1.0,
@@ -700,6 +747,7 @@ def test_gymnasium_adapter_switches_per_comms_level_policy(monkeypatch, tmp_path
                 "final_info": {
                     "task_completed": True,
                     "final_state": [[3, 4]],
+                    "route_hazard_checked": False,
                 }
             }
 
@@ -814,6 +862,7 @@ def test_mock_adapter_uses_planner_and_accepts_all_agents_at_goals(
                 "final_info": {
                     "task_completed": False,
                     "final_state": [[1, 1], [1, 1]],
+                    "route_hazard_checked": False,
                 }
             }
 
@@ -930,6 +979,7 @@ def test_gymnasium_demo_loads_run_config_and_persists_summary(
                 "final_info": {
                     "task_completed": True,
                     "final_state": [[3, 4]],
+                    "route_hazard_checked": False,
                 }
             }
 
