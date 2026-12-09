@@ -1,0 +1,93 @@
+parameters:
+  seed:
+    values: [425602]
+
+  config:
+    values: [maic]
+  env-config:
+    values: [team-nav-v0]
+
+  use_wandb:
+    values: [true]
+  wandb_mode:
+    values: [online]
+  wandb_team:
+    values: [jheglun2-phd-projects]
+  wandb_project:
+    values: [comm_experiments]
+  use_sacred:
+    values: [false]
+  save_model:
+    values: [true]
+  wandb_save_model:
+    values: [true]
+  save_test_replays:
+    values: [true]
+  wandb_save_test_replays:
+    values: [true]
+  n_test_replays_save:
+    values: [1]
+
+  runner:
+    values: [episode]
+  batch_size_run:
+    values: [1]
+  batch_size:
+    values: [1]
+  buffer_size:
+    values: [8]
+  t_max:
+    values: [500]
+  test_interval:
+    values: [250]
+  test_nepisode:
+    values: [1]
+  log_interval:
+    values: [100]
+  runner_log_interval:
+    values: [100]
+  learner_log_interval:
+    values: [100]
+  msg_filter_type:
+    values: [hard_topk]
+  msg_budget_per_agent:
+    values: [[0, 1]]
+
+  env_args.hierarchical:
+    values: [true]
+  env_args.navigation_config:
+    values:
+      - experiments/exp_test/tiny_navigation.yaml
+  env_args.map_name:
+    values: [null]
+  env_args.n_agents:
+    values: [3]
+  env_args.n_agents_delay:
+    values: [1]
+  env_args.team_delay_prob:
+    values: [0.5]
+  env_args.width:
+    values: [5]
+  env_args.height:
+    values: [5]
+  env_args.max_episode_steps:
+    values: [2]
+  env_args.goal_type:
+    values: [simultaneous_arrival]
+  env_args.terminate_on_task_completed:
+    values: [true]
+
+  hierarchical:
+    values:
+      - policy_scope: shared_across_contexts
+        low_level_policy_strategy: per_comms_level
+        per_comms_level_workers: 2
+        task_sequence: [[0, 1], [1, 2]]
+        pg_values: [0.1]
+        epsilon_est: 0.1
+        beta: 0.95
+        epsilon_p: 0.1
+        n_max: 1
+        n_calibration_episodes: 2
+        held_out_episodes: 1
+        max_iterations: 1

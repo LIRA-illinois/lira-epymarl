@@ -1,3 +1,4 @@
+import csv
 import json
 import logging
 import os
@@ -5,7 +6,8 @@ from collections import defaultdict
 from hashlib import sha256
 from logging import Logger
 from os.path import abspath, dirname, join
-from shutil import rmtree
+from pathlib import Path
+from shutil import copy2, rmtree
 from typing import Optional
 from uuid import uuid4
 
@@ -26,6 +28,10 @@ os.environ["WANDB_DIR"] = WANDB_DIR
 
 def log_setup(step_metric: str, t: int) -> dict:
     return {step_metric: t}
+
+
+def _wandb_metric_key(key: str, suffix: str = "") -> str:
+    return f"metrics/{key}{suffix}"
 
 
 class MainLogger:
@@ -105,8 +111,9 @@ class MainLogger:
         if group_name == "":
             alg_name = config["name"]
             env_name = config["env"]
-            if "map_name" in config["env_args"]:
-                env_name += "_" + config["env_args"]["map_name"]
+            map_name = config["env_args"].get("map_name")
+            if map_name:
+                env_name += "_" + str(map_name)
             elif "key" in config["env_args"] and config["env_args"]["key"] != env_name:
                 env_name += "_" + config["env_args"]["key"]
 
@@ -184,7 +191,7 @@ class MainLogger:
                 self.wandb_current_data = {}
 
             self.wandb_current_t = t
-            self.wandb_current_data[f"{key}{self.log_suffix}"] = value
+            self.wandb_current_data[_wandb_metric_key(key, self.log_suffix)] = value
 
     def log_image(self, image_path: str, t: int, key: str = "") -> None:
         if self.use_wandb:
@@ -337,8 +344,7 @@ class MainLogger:
 
 
 class LocalLogger:
-    """Minimal logger used inside worker processes to avoid sharing main logger.
-    Assumes wandb handles logging to a central log file and just prints to console."""
+    """Logger for isolated workers, optionally sharing a parent W&B run."""
 
     class BasicConsoleLogger:
         """basic logger that just prints to terminal"""
@@ -347,41 +353,59 @@ class LocalLogger:
             print(*a)
 
     def __init__(
-        self, dir: str, wandb_config: dict, msg_budget_per_agent: float
+        self,
+        dir: str,
+        wandb_config: dict | None,
+        msg_budget_per_agent: float,
+        *,
+        metric_suffix: str = "",
+        local_log_dir: str | None = None,
     ) -> None:
-        """
-        Initialize the local logger.
-
-        Parameters
-        ----------
-        dir : str
-            Directory to save logs to
-        run_id : str
-            wandb run ID to use for centralized logging
-        """
         self.dir = dir
+        os.makedirs(self.dir, exist_ok=True)
         self.console_logger = LocalLogger.BasicConsoleLogger()
-        # doesn't support
         self.log_suffix = ""
+        self.metric_suffix = metric_suffix
+        self.data_tables: dict = {}
+        self._last_epsilon = None
+        self._last_epsilon_t_env = None
+        self.wandb = None
+        self.use_wandb = wandb_config is not None
+        self._metrics_file = None
+        self._metrics_writer = None
 
-        # delete main process's connection so this parallel process can start its own unique connection to the wandb server when you call wandb.init()
-        del os.environ["WANDB_SERVICE"]
+        if local_log_dir is not None:
+            local_path = Path(local_log_dir)
+            local_path.mkdir(parents=True, exist_ok=True)
+            metrics_path = local_path / "training_metrics.csv"
+            is_new_file = not metrics_path.exists() or metrics_path.stat().st_size == 0
+            self._metrics_file = metrics_path.open(
+                "a",
+                newline="",
+                encoding="utf-8",
+            )
+            self._metrics_writer = csv.DictWriter(
+                self._metrics_file,
+                fieldnames=("t_env", "key", "value"),
+            )
+            if is_new_file:
+                self._metrics_writer.writeheader()
+                self._metrics_file.flush()
 
-        # Suppresses all terminal logging output
-        os.environ["WANDB_SILENT"] = "true"
-
-        # pick up the main wandb run in shared mode to log to the wandb website
-        self.wandb = wandb.init(
-            **wandb_config,
-            dir=RESULTS_DIR,
-            settings=wandb.Settings(
-                x_label=f"subproc_eval_{msg_budget_per_agent}",
-                x_primary=False,
-                mode="shared",
-            ),
-        )
         self.step_metric = "t_env"
-        self.wandb.define_metric("*", step_metric=self.step_metric)
+        if wandb_config is not None:
+            os.environ.pop("WANDB_SERVICE", None)
+            os.environ["WANDB_SILENT"] = "true"
+            self.wandb = wandb.init(
+                **wandb_config,
+                dir=RESULTS_DIR,
+                settings=wandb.Settings(
+                    x_label=f"subproc_eval_{msg_budget_per_agent}",
+                    x_primary=False,
+                    mode="shared",
+                ),
+            )
+            self.wandb.define_metric("*", step_metric=self.step_metric)
 
     def info(self, log_str: str) -> None:
         self.console_logger.info(log_str)
@@ -400,31 +424,95 @@ class LocalLogger:
                     return
             self._last_epsilon = epsilon
             self._last_epsilon_t_env = t_env
+        logged_key = _wandb_metric_key(key, self.metric_suffix)
+        if self._metrics_writer is not None:
+            self._metrics_writer.writerow(
+                {
+                    "t_env": int(t),
+                    "key": logged_key,
+                    "value": float(value),
+                }
+            )
+            self._metrics_file.flush()
+        if self.wandb is None:
+            return
         data = log_setup(self.step_metric, t)
-        data[key] = value
+        data[logged_key] = value
         self.wandb.log(data)
+
+    def log_image(self, image_path: str, t: int, key: str = "") -> None:
+        if self.wandb is not None:
+            data = log_setup(self.step_metric, t)
+            data[f"{key}{self.log_suffix}"] = wandb.Image(image_path)
+            self.wandb.log(data=data)
+
+    def log_table(self, key: str, value: pd.DataFrame, t: int) -> None:
+        if not isinstance(value, pd.DataFrame):
+            return
+        table_value = value.copy(deep=True)
+        if self.step_metric not in table_value.columns:
+            table_value[self.step_metric] = int(t)
+        columns = list(table_value.columns)
+        rows = [
+            [record[column] for column in columns]
+            for record in table_value.to_dict(orient="records")
+        ]
+        table = wandb.Table(columns=columns, data=rows)
+        self.data_tables[key] = table
+        if self.wandb is not None:
+            self.wandb.log({f"{key}{self.log_suffix}": table})
 
     def log_videos(
         self,
-        video_dir: str,
+        dir: str,
         t: int,
         video_prefix: str = "replay",
     ) -> None:
-        # log all replays in a directory to a wandb run as a table for easier visualization
-        data = log_setup(self.step_metric, t)
-        # log all replays in a directory to a wandb run
-        video_list = []
-        for _, _, videos in os.walk(video_dir):
-            for video in videos:
-                video_path = join(video_dir, video)
-                extension = os.path.splitext(video)[1][1:]
-                video_list.append(wandb.Video(video_path, format=extension))
+        if not os.path.isdir(dir):
+            return
 
+        video_paths = []
+        for root, subdirs, files in os.walk(dir):
+            subdirs.sort()
+            for filename in sorted(files):
+                video_paths.append(join(root, filename))
+
+        if self._metrics_file is not None and video_paths:
+            source_dir = Path(dir)
+            try:
+                relative_dir = source_dir.relative_to(Path(self.dir) / "replays")
+            except ValueError:
+                safe_prefix = "".join(
+                    character if character.isalnum() or character in ("-", "_") else "_"
+                    for character in video_prefix
+                )
+                relative_dir = Path(f"t_{t}") / safe_prefix
+            replay_dir = (
+                Path(self._metrics_file.name).parent / "replays_saved" / relative_dir
+            )
+            replay_dir.mkdir(parents=True, exist_ok=True)
+            for video_path in video_paths:
+                copy2(video_path, replay_dir / Path(video_path).name)
+
+        if self.wandb is None or not video_paths:
+            return
+        video_list = [
+            wandb.Video(
+                video_path,
+                format=os.path.splitext(video_path)[1][1:],
+            )
+            for video_path in video_paths
+        ]
+        data = log_setup(self.step_metric, t)
         data[f"{video_prefix}{self.log_suffix}"] = video_list
         self.wandb.log(data=data)
 
     def finish(self) -> None:
-        self.wandb.finish()
+        if self._metrics_file is not None:
+            self._metrics_file.close()
+            self._metrics_file = None
+        if self.wandb is not None:
+            self.wandb.finish()
 
 
 # set up a custom logger

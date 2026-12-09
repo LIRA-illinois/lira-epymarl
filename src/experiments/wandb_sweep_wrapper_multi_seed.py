@@ -222,9 +222,9 @@ if __name__ == "__main__":
     )
 
     # Log averaged metric + per-seed breakdown to the sweep run
-    log_data = {metric_name: avg_value}
+    log_data = {f"metrics/{metric_name}": avg_value}
     for i, (seed, val) in enumerate(zip(seeds, values)):
-        log_data[f"{metric_name}_seed{i}"] = val
+        log_data[f"metrics/{metric_name}_seed{i}"] = val
         log_data[f"seed_{i}"] = seed
     wandb.log(log_data)
 

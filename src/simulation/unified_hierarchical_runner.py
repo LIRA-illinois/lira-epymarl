@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import multiprocessing as mp
 import traceback
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from copy import deepcopy
 from dataclasses import replace as dataclass_replace
@@ -91,6 +92,10 @@ def _write_budget_worker_status(budget_root: str, status: dict) -> None:
     replace(temporary_path, status_path)
 
 
+def _comms_level_wandb_suffix(capacity: float) -> str:
+    return f"/comms_level_{float(capacity)}"
+
+
 def _train_per_comms_level_policy_worker(payload: dict) -> dict:
     """Run one isolated fixed-budget training/calibration job."""
     budget_root = payload["budget_root"]
@@ -108,7 +113,7 @@ def _train_per_comms_level_policy_worker(payload: dict) -> dict:
         import torch
 
         from src.simulation.run import Simulation
-        from src.utils.logging import get_logger
+        from src.utils.logging import LocalLogger, get_logger
 
         torch.set_num_threads(1)
         worker_config = deepcopy(payload["args_config"])
@@ -123,6 +128,13 @@ def _train_per_comms_level_policy_worker(payload: dict) -> dict:
             worker_config,
             get_logger(f"per-comms-level-{payload['budget_token']}"),
         )
+        simulation.logger = LocalLogger(
+            dir=budget_root,
+            wandb_config=payload.get("wandb_config"),
+            msg_budget_per_agent=float(payload["capacity"]),
+            metric_suffix=_comms_level_wandb_suffix(payload["capacity"]),
+            local_log_dir=budget_root,
+        )
         policy_runner = UnifiedHierarchicalSeedRunner(simulation)
         calibration_rows, _ = policy_runner.train_shared_conditional_policy(
             UnifiedHierarchicalConfig.from_mapping(payload["hierarchical_config"]),
@@ -135,7 +147,7 @@ def _train_per_comms_level_policy_worker(payload: dict) -> dict:
             unique_policy_per_msg_budget=True,
             policy_config_hash=payload["policy_config_hash"],
             run_phase="per_comms_level_policy_frozen",
-            wandb_key_suffix=f"/per_comms_level/budget_{payload['budget_token']}",
+            wandb_key_suffix=_comms_level_wandb_suffix(payload["capacity"]),
         )
         option_artifacts = read_option_policy_manifest(
             budget_root,
@@ -1786,13 +1798,45 @@ class UnifiedHierarchicalSeedRunner:
             self._shared_candidate_args = candidate_args
 
             training_eval_rows = []
+            training_context_rows = []
+            training_context_counts = defaultdict(int)
+            context_window_start_t = 0
             test_interval = int(getattr(candidate_args, "test_interval", 0) or 0)
             next_test_t = test_interval if test_interval > 0 else None
             last_training_eval_t = None
 
+            def flush_training_context_samples(checkpoint_t: int) -> None:
+                nonlocal context_window_start_t
+                window_rows = []
+                for (edge, capacity, start_state), n_episodes in sorted(
+                    training_context_counts.items()
+                ):
+                    window_rows.append(
+                        {
+                            "seed": policy_seed,
+                            "window_start_t_env": context_window_start_t,
+                            "t_env": checkpoint_t,
+                            "hl_task": list(edge),
+                            "msg_budget_per_agent": capacity,
+                            "start_state": [list(position) for position in start_state],
+                            "n_training_episodes": n_episodes,
+                        }
+                    )
+                training_context_counts.clear()
+                context_window_start_t = checkpoint_t
+                if window_rows:
+                    training_context_rows.extend(window_rows)
+                    _log_wandb_table(
+                        self.logger,
+                        f"comms_training_context_samples/seed_{policy_seed}{wandb_key_suffix}",
+                        pd.DataFrame.from_records(window_rows),
+                        checkpoint_t,
+                    )
+
             def evaluate_training_checkpoint() -> None:
                 nonlocal last_training_eval_t
                 checkpoint_t = int(candidate_runner.t_env)
+                flush_training_context_samples(checkpoint_t)
                 checkpoint_rows = []
                 n_eval_eps = int(candidate_args.test_nepisode)
                 for subtask_idx, edge in enumerate(task_edges):
@@ -1844,12 +1888,13 @@ class UnifiedHierarchicalSeedRunner:
                     checkpoint_df,
                     checkpoint_dir,
                 )
-                _log_wandb_plot_paths(
-                    self.logger,
-                    training_plot_paths,
-                    checkpoint_t,
-                    f"comms_eval_figs/seed_{policy_seed}/training{wandb_key_suffix}",
-                )
+                if not wandb_key_suffix:
+                    _log_wandb_plot_paths(
+                        self.logger,
+                        training_plot_paths,
+                        checkpoint_t,
+                        f"comms_eval_figs/seed_{policy_seed}/training",
+                    )
                 _log_wandb_table(
                     self.logger,
                     f"comms_eval_tables/seed_{policy_seed}/training{wandb_key_suffix}",
@@ -1866,6 +1911,26 @@ class UnifiedHierarchicalSeedRunner:
                     candidate_runner.batch_size,
                     rng,
                 )
+                for options in batch_reset_options:
+                    init_state_dist = options["navigation_init_state_dist"]
+                    states = init_state_dist.get("states", [])
+                    if len(states) != 1:
+                        raise ValueError(
+                            "Training reset options must identify exactly one "
+                            "initial joint state per episode."
+                        )
+                    edge = tuple(int(value) for value in options["hl_task"])
+                    start_state = tuple(
+                        tuple(int(value) for value in position)
+                        for position in states[0]
+                    )
+                    training_context_counts[
+                        (
+                            edge,
+                            float(options["msg_budget_per_agent"]),
+                            start_state,
+                        )
+                    ] += 1
                 reset_options = (
                     batch_reset_options[0]
                     if candidate_runner.batch_size == 1
@@ -1902,11 +1967,21 @@ class UnifiedHierarchicalSeedRunner:
             final_training_t = int(candidate_runner.t_env)
             if test_interval > 0 and last_training_eval_t != final_training_t:
                 evaluate_training_checkpoint()
+            elif training_context_counts:
+                flush_training_context_samples(final_training_t)
             if training_eval_rows:
                 pd.DataFrame.from_records(training_eval_rows).to_csv(
                     join(
                         artifact_root,
                         f"training_checkpoint_eval_seed_{policy_seed}.csv",
+                    ),
+                    index=False,
+                )
+            if training_context_rows:
+                pd.DataFrame.from_records(training_context_rows).to_csv(
+                    join(
+                        artifact_root,
+                        f"training_context_samples_seed_{policy_seed}.csv",
                     ),
                     index=False,
                 )
@@ -2036,12 +2111,13 @@ class UnifiedHierarchicalSeedRunner:
                 real_evaluation_df,
                 t_env,
             )
-            _log_wandb_plot_paths(
-                self.logger,
-                task_completion_plot_paths,
-                t_env,
-                f"comms_eval_figs/seed_{policy_seed}/final{wandb_key_suffix}",
-            )
+            if not wandb_key_suffix:
+                _log_wandb_plot_paths(
+                    self.logger,
+                    task_completion_plot_paths,
+                    t_env,
+                    f"comms_eval_figs/seed_{policy_seed}/final",
+                )
         finally:
             (
                 self.args,
@@ -2161,6 +2237,13 @@ class UnifiedHierarchicalSeedRunner:
         execution_id = uuid4().hex
         args_config = deepcopy(vars(self.args))
         args_config["use_wandb"] = False
+        wandb_config = None
+        if getattr(self.logger, "use_wandb", False):
+            wandb_run = self.logger.wandb
+            wandb_config = {
+                key: getattr(wandb_run, key)
+                for key in ("entity", "project", "id", "name")
+            }
         payloads = []
         for capacity in capacities:
             config_hash = per_comms_level_policy_config_hash(capacity)
@@ -2184,6 +2267,7 @@ class UnifiedHierarchicalSeedRunner:
                 "policy_config_hash": config_hash,
                 "budget_token": budget_token,
                 "execution_id": execution_id,
+                "wandb_config": wandb_config,
             }
             _write_budget_worker_status(
                 budget_root,
@@ -2417,7 +2501,7 @@ class UnifiedHierarchicalSeedRunner:
                     unique_policy_per_msg_budget=True,
                     policy_config_hash=config_hash,
                     run_phase="per_comms_level_policy_frozen",
-                    wandb_key_suffix=f"/per_comms_level/budget_{budget_token}",
+                    wandb_key_suffix=_comms_level_wandb_suffix(capacity),
                 )
                 calibration_rows.extend(budget_rows)
                 policy_bank.update(budget_policy_bank)
@@ -2483,7 +2567,28 @@ class UnifiedHierarchicalSeedRunner:
             merged.to_csv(join(artifact_root, filename), index=False)
             return merged
 
-        merge_budget_csv(f"training_checkpoint_eval_seed_{policy_seed}.csv")
+        training_evaluations = merge_budget_csv(
+            f"training_checkpoint_eval_seed_{policy_seed}.csv"
+        )
+        if not training_evaluations.empty:
+            training_t_env = int(training_evaluations["t_env"].max())
+            training_plot_dir = join(
+                artifact_root,
+                "comms_eval",
+                f"seed_{policy_seed}",
+                "per_comms_level",
+                "training",
+            )
+            training_plot_paths = plot_context_evaluation(
+                training_evaluations,
+                training_plot_dir,
+            )
+            _log_wandb_plot_paths(
+                self.logger,
+                training_plot_paths,
+                training_t_env,
+                f"comms_eval_figs/seed_{policy_seed}/training",
+            )
         final_evaluations = merge_budget_csv(
             f"final_context_evaluation_seed_{policy_seed}.csv"
         )
@@ -2504,8 +2609,7 @@ class UnifiedHierarchicalSeedRunner:
             )
             _log_wandb_table(
                 self.logger,
-                f"comms_eval_tables/seed_{policy_seed}/per_comms_level/final/"
-                "context_evaluation",
+                f"comms_eval_tables/seed_{policy_seed}/final/context_evaluation",
                 final_evaluations,
                 final_t_env,
             )
@@ -2513,7 +2617,7 @@ class UnifiedHierarchicalSeedRunner:
                 self.logger,
                 plot_paths,
                 final_t_env,
-                f"comms_eval_figs/seed_{policy_seed}/per_comms_level/final",
+                f"comms_eval_figs/seed_{policy_seed}/final",
             )
 
         self.write_run_phase_manifest(

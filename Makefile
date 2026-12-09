@@ -46,6 +46,10 @@ endif
 
 experiment_command = cd "$(CURDIR)" && source .venv/bin/activate && ${cmd} src/experiments/grid_search_experiment.py ${experiment_args}
 
+.PHONY: run_experiment run-experiment
+
+run-experiment: run_experiment
+
 run_experiment:
 ifeq ($(c),ray-cluster)
 	@set -e; \

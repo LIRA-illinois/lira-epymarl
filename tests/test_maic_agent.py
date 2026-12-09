@@ -134,3 +134,29 @@ def test_conditioned_budgets_apply_per_episode_topk_limits():
         filtered.ne(0).sum(dim=2).squeeze(-1),
         th.tensor([[0, 0, 0], [2, 2, 2]]),
     )
+
+
+def test_default_message_filter_is_hard_topk():
+    agent = MAICAgent(input_shape=5, args=_agent_args(3))
+    agent.msg_budget_per_agent = 1
+
+    alpha = agent._get_attention_weights(
+        hidden_state=th.randn(3, 8),
+        latent=th.randn(9, 2),
+        bs=1,
+        test_mode=True,
+    )
+
+    th.testing.assert_close(
+        alpha.ne(0).sum(dim=2).squeeze(-1),
+        th.ones(1, 3, dtype=th.long),
+    )
+
+
+@pytest.mark.parametrize(
+    "filter_type",
+    ["attention_thres", "attention_thres_only_test"],
+)
+def test_threshold_message_filters_are_rejected(filter_type):
+    with pytest.raises(ValueError, match="Unknown message filter type"):
+        MAICAgent(input_shape=5, args=_agent_args(3, msg_filter_type=filter_type))

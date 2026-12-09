@@ -10,26 +10,6 @@ from torch import topk as hard_topk
 from torch.types import Tensor
 
 
-class STEFunction(th.autograd.Function):
-    """_summary_
-    straight-through estimation of gradients: Pass the gradient through unchanged
-    one way of estimating gradients thru a binary threshold
-    grad_output corresponds to gradient wrt x
-    """
-
-    @staticmethod
-    def forward(ctx, x: Tensor, thres: float) -> Tensor:
-        # Binary threshold: 1 if x > thres, else 0
-        return (x >= thres).float()
-
-    @staticmethod
-    def backward(ctx, grad_output):
-        """
-        need to return a tuple with gradients for each forward input (x, thres). Pass the gradient through for `x` and return None for `thres since it is a constant
-        """
-        return grad_output, None
-
-
 @th.compile
 class MAICAgent(nn.Module):
     """class for a team of agents that communicate using MAIC
@@ -74,9 +54,9 @@ class MAICAgent(nn.Module):
         self.w_query = nn.Linear(args.hidden_dim, args.attention_dim)
         self.w_key = nn.Linear(args.latent_dim, args.attention_dim)
 
-        self.msg_filter_type: Literal[
-            "hard_topk", "soft_topk", "attention_thres", "attention_thres_only_test"
-        ] = getattr(args, "msg_filter_type", "attention_thres_only_test")
+        self.msg_filter_type: Literal["hard_topk", "soft_topk"] = getattr(
+            args, "msg_filter_type", "hard_topk"
+        )
 
         self._msg_filter: Callable
 
@@ -85,10 +65,8 @@ class MAICAgent(nn.Module):
                 self._msg_filter = self._msg_filter_hard_topk
             case "soft_topk":
                 self._msg_filter = self._msg_filter_soft_topk
-            case "attention_thres":
-                self._msg_filter = self._msg_filter_attention_thres
-            case "attention_thres_only_test":
-                self._msg_filter = self._msg_filter_attention_thres_only_test
+            case _:
+                raise ValueError(f"Unknown message filter type: {self.msg_filter_type}")
 
         msg_drop_rate = getattr(args, "msg_drop_rate", None)
         team_msg_drop_rate = getattr(args, "team_msg_drop_rate", None)
@@ -423,25 +401,6 @@ class MAICAgent(nn.Module):
         temperature = self.args.soft_topk_base_temperature * self._msg_budget_per_agent
         alpha = F.softmax(alpha / temperature, dim=2)
 
-        return alpha
-
-    def _msg_filter_attention_thres(self, alpha: Tensor, _):
-        # filter message weights based on a threshold on the weights, can be used during training as part of gradient computations
-        msg_filter = STEFunction.apply(alpha, self.msg_filter_thres)
-        alpha = msg_filter * alpha
-        return alpha
-
-    def _msg_filter_attention_thres_only_test(self, alpha: Tensor, _):
-        # original approach: only filters messages during evaluation where they aren't part of any gradient calculation for learning
-        # set attention weights to 0 if they are below a pre-defined threshold
-        # slightly different from the paper, if we let \delta = msg_filter_thres, then we do not scale
-        # \delta by n_agents when filtering out the messages
-        # This gives more control over the sparsity of messages. In the original implementation, it did
-        # not feel like there was a good reason to scale by the number of agents.
-        alpha[alpha < 0.25] = 0
-
-        # original implementation, has weird scaling
-        # alpha[alpha < (0.25 * 1 / self.n_agents)] = 0
         return alpha
 
     def _get_action_mi_loss(
