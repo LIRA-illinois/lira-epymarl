@@ -53,7 +53,7 @@ parameters:
   # Environment config
   ##################
   batch_size_run:
-    values: [3]
+    values: [4]
   t_max:
     values: [3_000_000]
   epsilon_anneal_time:
