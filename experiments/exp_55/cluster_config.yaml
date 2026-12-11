@@ -1,9 +1,9 @@
-# Run two Exp55 jobs on Jaye-PC and four on Titan; Exp56 uses the same split.
+# Run all six Exp55 jobs on Jaye-PC; Exp56 runs there concurrently as well.
 ray_cluster:
   hosts:
     - name: jaye-pc
-      n_runners: 2
+      n_runners: 6
     - name: ganymede
       n_runners: 0
     - name: titan
-      n_runners: 4
+      n_runners: 0
