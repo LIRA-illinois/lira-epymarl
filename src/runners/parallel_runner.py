@@ -4,7 +4,9 @@ from multiprocessing import Pipe, Process
 import numpy as np
 
 from src.components.episode_buffer import EpisodeBatch
-from src.envs import REGISTRY as env_REGISTRY, register_smac, register_smacv2
+from src.envs import REGISTRY as env_REGISTRY
+from src.envs import register_smac, register_smacv2
+from src.utils.navigation_curriculum import prepare_navigation_reset_options
 
 
 # Based (very) heavily on SubprocVecEnv from OpenAI Baselines
@@ -93,12 +95,24 @@ class ParallelRunner:
         for parent_conn in self.parent_conns:
             parent_conn.send(("close", None))
 
-    def reset(self) -> None:
+    def reset(self, options: dict | list[dict] | None = None) -> None:
         self.batch = self.new_batch()
 
         # Reset the envs
-        for parent_conn in self.parent_conns:
-            parent_conn.send(("reset", None))
+        if isinstance(options, list):
+            if len(options) != self.batch_size:
+                raise ValueError(
+                    "Per-worker reset options must match the runner batch size."
+                )
+            worker_options = options
+        else:
+            worker_options = [options] * self.batch_size
+        for parent_conn, worker_option in zip(
+            self.parent_conns,
+            worker_options,
+            strict=True,
+        ):
+            parent_conn.send(("reset", worker_option))
 
         pre_transition_data = {"state": [], "avail_actions": [], "obs": []}
         # Get the obs, state and avail_actions back
@@ -113,8 +127,18 @@ class ParallelRunner:
         self.t = 0
         self.env_steps_this_run = 0
 
-    def run(self, test_mode: bool=False) -> EpisodeBatch:
-        self.reset()
+    def run(
+        self,
+        test_mode: bool = False,
+        reset_options: dict | list[dict] | None = None,
+    ) -> EpisodeBatch:
+        reset_options = prepare_navigation_reset_options(
+            self.args,
+            reset_options,
+            test_mode=test_mode,
+            t_env=self.t_env,
+        )
+        self.reset(options=reset_options)
 
         all_terminated = False
         if self.args.common_reward:
@@ -319,7 +343,7 @@ def env_worker(remote, env_fn) -> None:
                 }
             )
         elif cmd == "reset":
-            env.reset()
+            env.reset(options=data)
             remote.send(
                 {
                     "state": env.get_state(),

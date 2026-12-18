@@ -10,6 +10,10 @@ env_args:
 
     state_type: simple_navigation_features
     obs_type: simple_navigation_features
+    navigation_start_curriculum:
+        enabled: false
+        initial_near_goal_probability: 0.2
+        final_near_goal_probability: 0.05
 
 learner_log_interval: 10000
 log_interval: 10000

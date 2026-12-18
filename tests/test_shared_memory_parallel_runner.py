@@ -13,9 +13,11 @@ class _FakeConnection:
     def __init__(self, response):
         self.response = response
         self.sent = None
+        self.messages = []
 
     def send(self, message):
         self.sent = message
+        self.messages.append(message)
 
     def recv(self):
         return self.response
@@ -62,8 +64,12 @@ def test_reset_sends_distinct_worker_options_and_policy_contexts():
     ]
     runner.reset(options=worker_options)
 
-    assert [connection.sent for connection in runner.parent_conns] == [
-        ("reset", worker_option) for worker_option in worker_options
+    assert [connection.messages for connection in runner.parent_conns] == [
+        [
+            ("reset", worker_option),
+            ("set_attr", ("t_render", 0)),
+        ]
+        for worker_option in worker_options
     ]
     assert len(runner._policy_contexts) == 3
     assert not (
@@ -76,8 +82,9 @@ def test_mixed_navigation_sampling_is_independent_per_worker(monkeypatch):
 
     from src.simulation import unified_hierarchical_runner as runner_module
 
-    def fake_navigation_reset(_args, edge, capacity):
+    def fake_navigation_reset(_args, edge, capacity, *, include_curriculum=False):
         del capacity
+        del include_curriculum
         return {
             "hl_start_state": edge[0],
             "hl_task": list(edge),
@@ -126,8 +133,9 @@ def test_mixed_navigation_sampling_honors_equal_initial_state_probabilities(monk
 
     from src.simulation import unified_hierarchical_runner as runner_module
 
-    def fake_navigation_reset(_args, edge, capacity):
+    def fake_navigation_reset(_args, edge, capacity, *, include_curriculum=False):
         del capacity
+        del include_curriculum
         return {
             "hl_start_state": edge[0],
             "hl_task": list(edge),
@@ -173,6 +181,96 @@ def test_mixed_navigation_sampling_honors_equal_initial_state_probabilities(monk
 
     assert set(support_counts) and len(support_counts) == 2
     assert all(0.47 <= proportion <= 0.53 for proportion in proportions)
+
+
+def test_near_goal_start_curriculum_anneals_from_twenty_to_five_percent(
+    monkeypatch,
+):
+    import numpy as np
+
+    from src.simulation import unified_hierarchical_runner as runner_module
+
+    def fake_navigation_reset(_args, edge, capacity, *, include_curriculum=False):
+        del capacity
+        options = {
+            "hl_start_state": edge[0],
+            "hl_task": list(edge),
+            "navigation_task_transition": list(edge),
+            "navigation_init_state_dist": {
+                "states": [[[edge[0], 1]]],
+                "probs": [1.0],
+            },
+            "msg_budget_per_agent": 0,
+        }
+        if include_curriculum:
+            options["_near_goal_init_state_dist"] = {
+                "states": [[[edge[0], 2]]],
+                "probs": [1.0],
+            }
+            options["_training_start_curriculum"] = {
+                "initial_near_goal_probability": 0.2,
+                "final_near_goal_probability": 0.05,
+            }
+        return options
+
+    monkeypatch.setattr(
+        runner_module,
+        "_navigation_reset_options",
+        fake_navigation_reset,
+    )
+    schedule = {
+        "initial_near_goal_probability": 0.2,
+        "final_near_goal_probability": 0.05,
+    }
+    assert runner_module._scheduled_near_goal_probability(schedule, 0, 1000) == 0.2
+    assert runner_module._scheduled_near_goal_probability(schedule, 500, 1000) == 0.125
+    assert runner_module._scheduled_near_goal_probability(
+        schedule, 1000, 1000
+    ) == pytest.approx(0.05)
+
+    for t_env, expected_probability in ((0, 0.2), (1000, 0.05)):
+        options = runner_module._sample_mixed_navigation_reset_options(
+            object(),
+            ((0, 1),),
+            (0.0,),
+            batch_size=4000,
+            rng=np.random.default_rng(20261214),
+            t_env=t_env,
+            t_max=1000,
+        )
+        observed_probability = sum(
+            option["near_goal_start"] for option in options
+        ) / len(options)
+        assert observed_probability == pytest.approx(
+            expected_probability,
+            abs=0.015,
+        )
+        assert all(
+            option["navigation_init_state_dist"]["states"][0][0][1]
+            == (2 if option["near_goal_start"] else 1)
+            for option in options
+        )
+
+
+def test_training_stats_separate_start_success_and_report_delay_rate():
+    from types import SimpleNamespace
+
+    runner = SharedMemoryParallelRunner.__new__(SharedMemoryParallelRunner)
+    runner.args = SimpleNamespace(common_reward=True)
+    stats = {
+        "n_episodes": 2,
+        "ep_length": 10,
+        "near_goal_start": 1,
+        "near_goal_task_completed": 1,
+        "full_start_task_completed": 0,
+        "episode_delay_steps": 3,
+    }
+
+    log_stats = runner._get_log_stats([0.0, 1.0], stats, "")
+
+    assert log_stats["near_goal_task_completed_rate"] == 1.0
+    assert log_stats["full_start_task_completed_rate"] == 0.0
+    assert log_stats["team_delay_step_rate"] == 0.3
 
 
 def test_start_recording_isolated_by_task_prefix(tmp_path):
@@ -270,7 +368,6 @@ def test_experiment_main_normalizes_hierarchical_config_before_simulation(monkey
                 "epsilon_est": 0.05,
                 "beta": 0.95,
                 "epsilon_p": 0.20,
-                "n_max": 4,
                 "n_calibration_episodes": 100,
                 "held_out_episodes": 20,
                 "max_iterations": 3,

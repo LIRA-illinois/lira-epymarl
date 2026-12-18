@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import Any, Optional
 
 import gymnasium as gym
@@ -8,6 +9,11 @@ import yaml
 from gym_multigrid.envs.mdp import ProjectMDP
 from gymnasium.utils.env_checker import check_env
 from numpy.typing import NDArray
+
+from src.utils.navigation_curriculum import (
+    navigation_start_curriculum_schedule,
+    scheduled_near_goal_probability,
+)
 
 SUPPORTED_ENVS = (
     "foraging-v2",
@@ -72,9 +78,42 @@ class BasicGymnasiumWrapper(gym.Wrapper):
     Basic wrapper that supports Gymnasium and non-gymnasium envs to ensure they conform to the Gymnasium API standards. Designed for the join1 env from MAIC, but may be extended to support other envs too.
     """
 
-    def __init__(self, env_args: dict) -> None:
+    def __init__(self, env_args: dict, navigation_config: dict | None = None) -> None:
         env_name: str = env_args.pop("key")
         seed: int = env_args.pop("seed")
+        self._env_name = env_name
+        navigation_config_path = env_args.pop("navigation_config", None)
+        self._navigation_curriculum_args = {}
+        if "navigation_start_curriculum" in env_args:
+            self._navigation_curriculum_args["navigation_start_curriculum"] = (
+                env_args.pop("navigation_start_curriculum")
+            )
+        if (
+            env_name == "team-nav-v0"
+            and navigation_config is None
+            and navigation_config_path is not None
+            and navigation_start_curriculum_schedule(
+                self._navigation_curriculum_args,
+                {},
+            )
+            is not None
+        ):
+            with open(navigation_config_path) as config_file:
+                navigation_config = yaml.safe_load(config_file) or {}
+        self._navigation_config = navigation_config or {}
+        curriculum_enabled = (
+            navigation_start_curriculum_schedule(
+                self._navigation_curriculum_args,
+                self._navigation_config,
+            )
+            is not None
+        )
+        if (
+            env_name == "team-nav-v0"
+            and "tasks" in self._navigation_config
+            and curriculum_enabled
+        ):
+            env_args["navigation_tasks"] = self._navigation_config["tasks"]
         self._episode_limit = env_args.get("max_episode_steps")
 
         # hacky way to pass episode_limit into the env class for internal use
@@ -97,6 +136,110 @@ class BasicGymnasiumWrapper(gym.Wrapper):
 
         # init as a proper env wrapper
         super().__init__(self.env)
+
+    def _navigation_task_for_reset(self, options: dict) -> dict:
+        tasks = self._navigation_config.get("tasks", [])
+        transition = options.get("navigation_task_transition", options.get("hl_task"))
+        if transition is not None:
+            try:
+                edge = (int(transition[0]), int(transition[1]))
+            except (IndexError, TypeError, ValueError) as error:
+                raise ValueError(
+                    "navigation_task_transition must contain two state IDs."
+                ) from error
+        else:
+            mdp_config = self._navigation_config.get("mdp", self._navigation_config)
+            start_state = int(
+                options.get(
+                    "navigation_task_state",
+                    options.get("hl_start_state", mdp_config.get("initial_state", 0)),
+                )
+            )
+            matching_tasks = [
+                task for task in tasks if int(task.get("from_state", -1)) == start_state
+            ]
+            if not matching_tasks:
+                raise ValueError(
+                    "No navigation task is configured for curriculum start state "
+                    f"{start_state}."
+                )
+            return matching_tasks[0]
+
+        for task in tasks:
+            if (
+                int(task.get("from_state", -1)) == edge[0]
+                and int(task.get("to_state", -1)) == edge[1]
+            ):
+                return task
+        raise ValueError(f"No navigation task is configured for transition {edge}.")
+
+    def navigation_start_curriculum_options(
+        self,
+        task_options: dict,
+        *,
+        training: bool,
+        seed: int | None,
+        t_env: int,
+        t_max: int,
+    ) -> dict:
+        if not training:
+            return {}
+        schedule = navigation_start_curriculum_schedule(
+            self._navigation_curriculum_args,
+            self._navigation_config,
+        )
+        if schedule is None:
+            return {}
+
+        task = self._navigation_task_for_reset(task_options)
+        near_goal_dist = task.get("near_goal_init_state_dist")
+        if not isinstance(near_goal_dist, dict) or not near_goal_dist.get("states"):
+            edge = (task.get("from_state"), task.get("to_state"))
+            raise ValueError(
+                "The navigation start curriculum is enabled, but task "
+                f"{edge} has no near_goal_init_state_dist."
+            )
+
+        probability = scheduled_near_goal_probability(schedule, t_env, t_max)
+        if seed is None:
+            rng = self.env.unwrapped.np_random
+        else:
+            rng = np.random.default_rng(seed)
+        near_goal_start = bool(rng.random() < probability)
+        curriculum_options = {"near_goal_start": near_goal_start}
+        if near_goal_start:
+            curriculum_options["navigation_init_state_dist"] = deepcopy(near_goal_dist)
+        return curriculum_options
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        reset_options = deepcopy(options) if options is not None else {}
+        training = bool(reset_options.pop("_navigation_training", False))
+        t_env = int(reset_options.pop("_navigation_curriculum_t_env", 0))
+        t_max = int(reset_options.pop("_navigation_curriculum_t_max", 0))
+        select_task_from_policy = bool(
+            reset_options.pop("select_navigation_task_from_policy", False)
+        )
+
+        if (
+            self._env_name == "team-nav-v0"
+            and training
+            and "near_goal_start" not in reset_options
+            and not select_task_from_policy
+        ):
+            reset_options.update(
+                self.navigation_start_curriculum_options(
+                    reset_options,
+                    training=True,
+                    seed=seed,
+                    t_env=t_env,
+                    t_max=t_max,
+                )
+            )
+
+        return self.env.reset(
+            seed=seed,
+            options=reset_options if reset_options else None,
+        )
 
     def _build_env(self, env_name: str, env_args: dict) -> gym.Env:
         if env_name in ["foraging-v2"]:
@@ -240,7 +383,10 @@ class HLMDPEnvWrapper(gym.Wrapper):
         ] or None
 
         # low-level environment
-        self.env = BasicGymnasiumWrapper(env_args=env_args)
+        self.env = BasicGymnasiumWrapper(
+            env_args=env_args,
+            navigation_config=navigation_config,
+        )
         super().__init__(self.env)
 
         # high-level MDP tracks valid goal transitions
@@ -260,6 +406,12 @@ class HLMDPEnvWrapper(gym.Wrapper):
         self._awaiting_next_navigation_task = False
         self._active_navigation_task: tuple[int, int] | None = None
         self._dependent_navigation_init_state_dists: dict[int, dict] | None = None
+        self._navigation_training_context = {
+            "training": False,
+            "t_env": 0,
+            "t_max": 0,
+        }
+        self._navigation_curriculum_pending = False
 
     def set_dependent_navigation_init_state_dists(
         self, state_init_state_dists: dict[int, dict]
@@ -270,6 +422,15 @@ class HLMDPEnvWrapper(gym.Wrapper):
         if options is None:
             options = {}
 
+        self._navigation_training_context = {
+            "training": bool(options.get("_navigation_training", False)),
+            "t_env": int(options.get("_navigation_curriculum_t_env", 0)),
+            "t_max": int(options.get("_navigation_curriculum_t_max", 0)),
+        }
+        self._navigation_curriculum_pending = (
+            self._navigation_training_context["training"]
+            and bool(options.get("select_navigation_task_from_policy", False))
+        )
         hl_options = {}
         ll_options = {}
         self._active_navigation_task = None
@@ -313,6 +474,16 @@ class HLMDPEnvWrapper(gym.Wrapper):
                 "project_route_hazard_checked"
             ]
 
+        for key in (
+            "near_goal_start",
+            "_navigation_training",
+            "_navigation_curriculum_t_env",
+            "_navigation_curriculum_t_max",
+            "select_navigation_task_from_policy",
+        ):
+            if key in options:
+                ll_options[key] = options[key]
+
         _, hl_info = self.hlmdp.reset(seed=seed, options=hl_options)
         ll_obs, ll_info = self.env.reset(seed=seed, options=ll_options)
 
@@ -354,27 +525,46 @@ class HLMDPEnvWrapper(gym.Wrapper):
         if self._awaiting_next_navigation_task:
             next_state, _ = self.hlmdp.get_action_tuple(hl_actions)
             from_state = self.hlmdp.agent.state
+            curriculum_options = {}
+            if self._navigation_curriculum_pending:
+                curriculum_options = self.env.navigation_start_curriculum_options(
+                    {"navigation_task_transition": [from_state, next_state]},
+                    training=True,
+                    seed=None,
+                    t_env=self._navigation_training_context["t_env"],
+                    t_max=self._navigation_training_context["t_max"],
+                )
+                self._navigation_curriculum_pending = False
+            near_goal_start = curriculum_options.get("near_goal_start")
+            init_state_dist = curriculum_options.get("navigation_init_state_dist")
             try:
                 activate_task = self.env.get_wrapper_attr("activate_navigation_task")
             except AttributeError:
                 activate_task = None
             if activate_task is not None:
                 if self._dependent_navigation_init_state_dists is None:
-                    activate_task(from_state=from_state, to_state=next_state)
-                else:
-                    try:
-                        init_state_dist = self._dependent_navigation_init_state_dists[
-                            from_state
-                        ]
-                    except KeyError as error:
-                        raise ValueError(
-                            f"No learned navigation initial-state distribution "
-                            f"was installed for high-level state {from_state}."
-                        ) from error
                     activate_task(
                         from_state=from_state,
                         to_state=next_state,
                         init_state_dist=init_state_dist,
+                        near_goal_start=near_goal_start,
+                    )
+                else:
+                    if init_state_dist is None:
+                        try:
+                            init_state_dist = self._dependent_navigation_init_state_dists[
+                                from_state
+                            ]
+                        except KeyError as error:
+                            raise ValueError(
+                                f"No learned navigation initial-state distribution "
+                                f"was installed for high-level state {from_state}."
+                            ) from error
+                    activate_task(
+                        from_state=from_state,
+                        to_state=next_state,
+                        init_state_dist=init_state_dist,
+                        near_goal_start=near_goal_start,
                     )
             self._awaiting_next_navigation_task = False
 

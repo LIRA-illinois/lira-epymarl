@@ -1,6 +1,6 @@
+import os
 from collections import defaultdict
 from functools import partial
-import os
 from os import makedirs
 from os.path import join
 from typing import Optional
@@ -14,6 +14,7 @@ from torch import Tensor
 from src.components.episode_buffer import EpisodeBatch
 from src.envs import REGISTRY as env_REGISTRY
 from src.envs import register_smac, register_smacv2
+from src.utils.navigation_curriculum import prepare_navigation_reset_options
 from src.utils.policy_context import build_policy_context
 from src.utils.record_video import RecordVideoExtended
 
@@ -151,6 +152,14 @@ class EpisodeRunner:
         test_mode : bool
             Whether to run in test mode (no learning)
         """
+        reset_options = prepare_navigation_reset_options(
+            self.args,
+            reset_options,
+            test_mode=test_mode,
+            t_env=self.t_env,
+        )
+        if isinstance(reset_options, list):
+            raise ValueError("EpisodeRunner accepts one reset-options mapping.")
         self._reset(options=reset_options)
 
         terminated = False

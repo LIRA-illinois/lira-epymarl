@@ -1,3 +1,4 @@
+import os
 from copy import deepcopy
 from functools import partial
 from multiprocessing import Pipe, Process
@@ -8,11 +9,11 @@ from typing import Any
 
 import numpy as np
 import torch as th
-import os
 
 from src.components.episode_buffer import EpisodeBatch
 from src.envs import REGISTRY as env_REGISTRY
 from src.envs import register_smac, register_smacv2
+from src.utils.navigation_curriculum import prepare_navigation_reset_options
 from src.utils.policy_context import build_policy_context
 from src.utils.record_video import RecordVideoExtended
 
@@ -216,8 +217,14 @@ class SharedMemoryParallelRunner:
         self,
         test_mode: bool = False,
         return_log_stats: bool = True,
-        reset_options: dict | None = None,
+        reset_options: dict | list[dict] | None = None,
     ) -> EpisodeBatch | dict:
+        reset_options = prepare_navigation_reset_options(
+            self.args,
+            reset_options,
+            test_mode=test_mode,
+            t_env=self.t_env,
+        )
         self.reset(options=reset_options)
         episode_returns = (
             [0 for _ in range(self.batch_size)]
@@ -227,7 +234,7 @@ class SharedMemoryParallelRunner:
         episode_lengths = [0 for _ in range(self.batch_size)]
         self.mac.init_hidden(batch_size=self.batch_size)
         terminated = [False for _ in range(self.batch_size)]
-        final_infos = []
+        final_infos: list[dict[str, Any] | None] = [None] * self.batch_size
 
         while not all(terminated):
             active = [idx for idx, done in enumerate(terminated) if not done]
@@ -278,7 +285,7 @@ class SharedMemoryParallelRunner:
             for idx in active:
                 reward, env_terminated, info = results[idx]
                 if env_terminated:
-                    final_infos.append(info)
+                    final_infos[idx] = info
                 episode_returns[idx] += reward
                 episode_lengths[idx] += 1
                 self.env_steps_this_run += int(not test_mode)
@@ -308,17 +315,21 @@ class SharedMemoryParallelRunner:
 
         if not test_mode:
             self.t_env += self.env_steps_this_run
+        terminal_infos = [info for info in final_infos if info is not None]
         log_stats = self._collect_stats(
             test_mode,
             return_log_stats,
             episode_returns,
             episode_lengths,
-            final_infos,
+            terminal_infos,
         )
         if test_mode:
             # exposes each episode's terminal info (e.g. task_completed, final_state)
             # so callers can learn dependent-subtask spawn distributions
-            result: dict[str, Any] = {"batch": self.batch, "final_infos": final_infos}
+            result: dict[str, Any] = {
+                "batch": self.batch,
+                "final_infos": terminal_infos,
+            }
             if return_log_stats:
                 result["log_stats"] = log_stats
             return result
@@ -399,6 +410,20 @@ class SharedMemoryParallelRunner:
                 log_stats[f"{key}_mean"] = value / stats["n_episodes"]
             else:
                 log_stats[key] = value
+        near_goal_episodes = stats.get("near_goal_start", 0)
+        full_start_episodes = stats["n_episodes"] - near_goal_episodes
+        if near_goal_episodes:
+            log_stats["near_goal_task_completed_rate"] = (
+                stats.get("near_goal_task_completed", 0) / near_goal_episodes
+            )
+        if full_start_episodes:
+            log_stats["full_start_task_completed_rate"] = (
+                stats.get("full_start_task_completed", 0) / full_start_episodes
+            )
+        if stats.get("ep_length", 0):
+            log_stats["team_delay_step_rate"] = (
+                stats.get("episode_delay_steps", 0) / stats["ep_length"]
+            )
 
         return {f"{prefix}{key}": value for key, value in log_stats.items()}
 

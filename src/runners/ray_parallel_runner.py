@@ -1,11 +1,11 @@
 """Ray orchestration for node-local shared-memory environment pools."""
 
+import random
 from copy import deepcopy
 from functools import partial
 from os import makedirs
 from os.path import join
 from pathlib import Path
-import random
 from shutil import rmtree
 from tempfile import mkdtemp
 from types import SimpleNamespace
@@ -186,7 +186,7 @@ class _RayNodeWorker:
         policy,
         test_mode: bool,
         t_env: int,
-        reset_options: dict | None,
+        reset_options: dict | list[dict] | None,
     ) -> dict:
         if not self._is_setup:
             raise RuntimeError("Ray node worker has not been set up.")
@@ -529,10 +529,25 @@ class RayParallelRunner:
         self,
         test_mode: bool = False,
         return_log_stats: bool = True,
-        reset_options: dict | None = None,
+        reset_options: dict | list[dict] | None = None,
     ) -> EpisodeBatch | dict:
         if not hasattr(self, "mac"):
             raise RuntimeError("RayParallelRunner.setup must be called before run.")
+
+        if isinstance(reset_options, list):
+            if len(reset_options) != self.batch_size:
+                raise ValueError(
+                    "Per-worker reset options must match the runner batch size."
+                )
+            worker_reset_options = []
+            offset = 0
+            for node_batch_size in self.node_batch_sizes:
+                worker_reset_options.append(
+                    reset_options[offset : offset + node_batch_size]
+                )
+                offset += node_batch_size
+        else:
+            worker_reset_options = [reset_options] * len(self.workers)
 
         policy_ref = self._ray.put(_cpu_policy_copy(self.mac))
         try:
@@ -542,9 +557,13 @@ class RayParallelRunner:
                         policy_ref,
                         test_mode,
                         self.t_env,
-                        reset_options,
+                        worker_options,
                     )
-                    for worker in self.workers
+                    for worker, worker_options in zip(
+                        self.workers,
+                        worker_reset_options,
+                        strict=True,
+                    )
                 ]
             )
         finally:
