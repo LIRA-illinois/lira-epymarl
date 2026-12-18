@@ -2,8 +2,8 @@
 ray_cluster:
   hosts:
     - name: jaye-pc
-      n_runners: 3
+      n_runners: 0
     - name: ganymede
       n_runners: 0
     - name: titan
-      n_runners: 0
+      n_runners: 3
