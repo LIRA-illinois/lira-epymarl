@@ -81,7 +81,6 @@ parameters:
         epsilon_est: 0.01
         beta: 0.95
         epsilon_p: 0.05
-        n_max: 2
         n_calibration_episodes: 100
         held_out_episodes: 50
         max_iterations: 10

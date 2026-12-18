@@ -198,7 +198,6 @@ def test_unified_hierarchical_grid_preserves_full_budget_list():
         "epsilon_est": 0.05,
         "beta": 0.95,
         "epsilon_p": 0.20,
-        "n_max": 4,
         "n_calibration_episodes": 100,
         "max_iterations": 3,
         "resume": "none",
@@ -229,7 +228,6 @@ def test_unified_hierarchical_run_setup_has_seed_isolated_identity():
         "epsilon_est": 0.05,
         "beta": 0.95,
         "epsilon_p": 0.20,
-        "n_max": 4,
     }
 
     run_setups = grid_search._get_run_setups(
@@ -379,7 +377,7 @@ def test_exp53_mixing_config_and_two_state_navigation_distributions():
     assert parameters["msg_budget_per_agent"]["values"] == [[0, 1, 2]]
     assert parameters["env_args.team_delay_prob"]["values"] == [0.05, 0.10]
     assert hierarchical["task_sequence"] == [[0, 1], [1, 2]]
-    assert hierarchical["n_max"] == 2
+    assert "n_max" not in hierarchical
     assert hierarchical["epsilon_est"] == 0.01
     assert hierarchical["epsilon_p"] == 0.05
 
@@ -411,7 +409,7 @@ def test_exp54_evaluation_only_mock_branching_config():
         [2, 3],
         [3, 4],
     ]
-    assert hierarchical["n_max"] == 5
+    assert "n_max" not in hierarchical
     assert hierarchical["epsilon_est"] == 0.01
     assert hierarchical["epsilon_p"] == 0.05
     assert hierarchical["low_level_mode"] == "train"
@@ -449,7 +447,7 @@ def test_exp55_real_three_seed_five_subtask_config():
         [2, 3],
         [3, 4],
     ]
-    assert hierarchical["n_max"] == 5
+    assert "n_max" not in hierarchical
     assert hierarchical["n_calibration_episodes"] == 100
     assert hierarchical["epsilon_est"] == 0.01
     assert hierarchical["epsilon_p"] == 0.05

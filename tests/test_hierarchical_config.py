@@ -248,15 +248,38 @@ def test_unified_hierarchical_config_validates_merge_dag_and_margin():
         epsilon_est=0.05,
         beta=0.95,
         epsilon_p=0.20,
-        n_max=4,
         n_calibration_episodes=100,
         max_iterations=3,
         resume=HierarchicalResumeMode.NONE,
     )
 
     assert config.pg_values == (0.60, 0.65)
-    assert config.delta_p == pytest.approx(1 - 0.95**4)
+    assert config.n_max == 3
+    assert config.delta_p == pytest.approx(1 - 0.95**3)
     assert config.policy_scope == HierarchicalPolicyScope.SHARED_ACROSS_CONTEXTS
+
+
+def test_n_max_is_derived_from_task_sequence_and_rejects_underestimates():
+    task_sequence = [[0, 1], [0, 3], [1, 2], [3, 2], [2, 4]]
+    config = UnifiedHierarchicalConfig.from_mapping(
+        {
+            "task_sequence": task_sequence,
+            "epsilon_est": 0.01,
+            "epsilon_p": 0.05,
+        }
+    )
+
+    assert config.n_max == 3
+    assert config.delta_p == pytest.approx(1 - 0.99**3)
+    with pytest.raises(ValueError, match="longest path"):
+        UnifiedHierarchicalConfig.from_mapping(
+            {
+                "task_sequence": task_sequence,
+                "n_max": 2,
+                "epsilon_est": 0.01,
+                "epsilon_p": 0.05,
+            }
+        )
 
 
 def test_low_level_policy_strategy_defaults_to_full_conditional_and_is_configurable():
@@ -350,7 +373,6 @@ def test_unified_hierarchical_config_rejects_cycle_and_small_margin():
         UnifiedHierarchicalConfig(
             task_sequence=((0, 1),),
             epsilon_est=0.05,
-            n_max=4,
             epsilon_p=0.01,
         )
 
@@ -365,7 +387,6 @@ def test_unified_hierarchical_config_from_mapping_and_dag_validation():
                 "epsilon_est": 0.05,
                 "beta": 0.95,
                 "epsilon_p": 0.20,
-                "n_max": 4,
                 "n_calibration_episodes": 100,
                 "max_iterations": 3,
                 "resume": "none",
@@ -426,7 +447,6 @@ def test_unified_run_dispatches_through_seed_runner(tmp_path, monkeypatch):
         epsilon_est=0.05,
         beta=0.95,
         epsilon_p=0.20,
-        n_max=4,
         n_calibration_episodes=100,
         max_iterations=3,
         resume=HierarchicalResumeMode.NONE,
@@ -840,6 +860,38 @@ def test_navigation_reset_options_use_real_joint_position_distributions():
         [[1, 1], [1, 3], [1, 5]]
     ]
 
+    exp55_args = SimpleNamespace(
+        env_args={
+            "navigation_config": (
+                "submodules/gym-multigrid/gym_multigrid/envs/maps/"
+                "team_navigation/navigation_two_hallway_merge_3_agents.yaml"
+            ),
+            "navigation_start_curriculum": {
+                "enabled": True,
+                "initial_near_goal_probability": 0.2,
+                "final_near_goal_probability": 0.05,
+            },
+        }
+    )
+    curriculum = None
+    for edge in ((0, 1), (0, 3), (1, 2), (3, 2), (2, 4)):
+        reset_options = _navigation_reset_options(
+            exp55_args,
+            edge,
+            1.0,
+            include_curriculum=True,
+        )
+        near_goal_dist = reset_options["_near_goal_init_state_dist"]
+        assert len(near_goal_dist["states"]) == 1
+        assert len(near_goal_dist["states"][0]) == 3
+        assert near_goal_dist["probs"] == [1.0]
+        assert reset_options["_training_start_curriculum"] == {
+            "initial_near_goal_probability": 0.2,
+            "final_near_goal_probability": 0.05,
+        }
+        curriculum = reset_options["_training_start_curriculum"]
+    assert curriculum is not None
+
 
 def test_mock_unified_seed_runner_uses_runner_calibration_and_writes_frontier(
     tmp_path,
@@ -894,7 +946,6 @@ def test_mock_unified_seed_runner_uses_runner_calibration_and_writes_frontier(
         epsilon_est=0.05,
         beta=0.95,
         epsilon_p=0.20,
-        n_max=4,
         n_calibration_episodes=1200,
         held_out_episodes=2,
         max_iterations=2,
@@ -968,6 +1019,10 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
             self.comms_agent = SimpleNamespace(policy=None)
             self.agent = SimpleNamespace(state_dict=lambda: {"agent.weight": object()})
             self.msg_budget_per_agent = 1.0
+            self.action_selector = SimpleNamespace(
+                args=SimpleNamespace(evaluation_epsilon=0.0),
+                test_greedy=False,
+            )
 
     class _Runner:
         t_env = 100
@@ -1213,7 +1268,6 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         epsilon_est=0.05,
         beta=0.95,
         epsilon_p=0.20,
-        n_max=4,
         n_calibration_episodes=1200,
         max_iterations=2,
         resume=HierarchicalResumeMode.NONE,
@@ -1369,7 +1423,6 @@ def test_load_frozen_shared_policy_reuses_calibration_and_weights(
         epsilon_est=0.05,
         beta=0.95,
         epsilon_p=0.05,
-        n_max=1,
         resume=HierarchicalResumeMode.LATEST,
     )
 
@@ -1886,8 +1939,17 @@ def test_fixed_budget_training_runs_use_isolated_replay_buffers(
     )
     monkeypatch.setattr(
         "src.simulation.unified_hierarchical_runner._sample_mixed_navigation_reset_options",
-        lambda args, task_edges, capacities, batch_size, rng: [
-            {"msg_budget_per_agent": int(capacities[0])} for _ in range(batch_size)
+        lambda args, task_edges, capacities, batch_size, rng, **_kwargs: [
+            {
+                "hl_task": list(task_edges[0]),
+                "navigation_init_state_dist": {
+                    "states": [[[0, 0]]],
+                    "probs": [1.0],
+                },
+                "near_goal_start": False,
+                "msg_budget_per_agent": int(capacities[0]),
+            }
+            for _ in range(batch_size)
         ],
     )
 

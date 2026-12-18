@@ -91,7 +91,6 @@ hierarchical:
   epsilon_est: 0.05
   beta: 0.95
   epsilon_p: 0.20
-  n_max: 4
   n_calibration_episodes: 100
   max_iterations: 20
   per_comms_level_workers: null # auto: number of configured communication capacities
@@ -101,6 +100,7 @@ hierarchical:
 Configuration rules:
 
 - `task_sequence` or its equivalent defines the project DAG.
+- `n_max` is inferred from the longest path through `task_sequence`; do not set it manually.
 - Communication capacities stay as one complete list during unified synthesis.
 - `policy_scope` must be `shared_across_contexts` or `per_context`.
 - `pg_values` is a frontier sweep input, not a cross-averaged result column.

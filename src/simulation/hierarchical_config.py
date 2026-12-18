@@ -43,7 +43,7 @@ class UnifiedHierarchicalConfig:
     epsilon_est: float = 0.05
     beta: float = 0.95
     epsilon_p: float | None = None
-    n_max: int = 1
+    n_max: int = 0  # Zero derives the maximum path length from task_sequence.
     n_calibration_episodes: int | None = None
     max_iterations: int = 20
     resume: HierarchicalResumeMode = HierarchicalResumeMode.LATEST
@@ -103,6 +103,20 @@ class UnifiedHierarchicalConfig:
             raise ValueError(
                 "Unified hierarchical task_sequence must describe one rooted DAG."
             )
+        root_state = next(iter(root_states))
+        path_lengths = {root_state: 0}
+        for state in topological:
+            if state not in path_lengths:
+                raise ValueError(
+                    "Unified hierarchical task_sequence must be reachable from its root."
+                )
+            for edge in outgoing.get(state, []):
+                successor = edge[1]
+                path_lengths[successor] = max(
+                    path_lengths.get(successor, 0),
+                    path_lengths[state] + 1,
+                )
+        derived_n_max = max(path_lengths.values())
 
         if isinstance(self.policy_scope, str):
             object.__setattr__(
@@ -158,8 +172,22 @@ class UnifiedHierarchicalConfig:
             raise ValueError("Unified hierarchical epsilon_est must be in (0, 1).")
         if not 0.0 < beta < 1.0:
             raise ValueError("Unified hierarchical beta must be in (0, 1).")
-        if not isinstance(self.n_max, int) or self.n_max < 1:
-            raise TypeError("Unified hierarchical n_max must be a positive integer.")
+        if (
+            not isinstance(self.n_max, int)
+            or isinstance(self.n_max, bool)
+            or self.n_max < 0
+        ):
+            raise TypeError(
+                "Unified hierarchical n_max must be a non-negative integer; "
+                "use 0 to derive it from task_sequence."
+            )
+        if self.n_max not in (0, derived_n_max):
+            raise ValueError(
+                f"Unified hierarchical n_max={self.n_max} does not match the "
+                f"task graph's longest path ({derived_n_max}); omit n_max to "
+                "derive it automatically."
+            )
+        object.__setattr__(self, "n_max", self.n_max or derived_n_max)
         if not isinstance(self.max_iterations, int) or self.max_iterations < 1:
             raise TypeError(
                 "Unified hierarchical max_iterations must be a positive integer."
@@ -307,6 +335,10 @@ class UnifiedHierarchicalConfig:
             "epsilon_p",
             value.get("project_reliability_margin"),
         )
+        n_max = value.get(
+            "n_max",
+            value.get("n_max_project_executions"),
+        )
 
         return cls(
             task_sequence=tuple(tuple(edge) for edge in task_sequence),
@@ -331,12 +363,7 @@ class UnifiedHierarchicalConfig:
             ),
             beta=float(value.get("beta", 0.95)),
             epsilon_p=(None if epsilon_p is None else float(epsilon_p)),
-            n_max=int(
-                value.get(
-                    "n_max",
-                    value.get("n_max_project_executions", 1),
-                )
-            ),
+            n_max=0 if n_max is None else int(n_max),
             n_calibration_episodes=(
                 None
                 if value.get(

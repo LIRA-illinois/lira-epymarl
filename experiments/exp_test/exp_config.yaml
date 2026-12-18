@@ -86,8 +86,7 @@ parameters:
         pg_values: [0.1]
         epsilon_est: 0.1
         beta: 0.95
-        epsilon_p: 0.1
-        n_max: 1
+        epsilon_p: 0.2
         n_calibration_episodes: 2
         held_out_episodes: 1
         max_iterations: 1
