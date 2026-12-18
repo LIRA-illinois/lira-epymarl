@@ -96,14 +96,23 @@ def test_context_success_evaluation_uses_requested_episodes_and_restores_state()
     class _ContextRunner:
         def __init__(self):
             self.batch_size = 2
+            self.args = SimpleNamespace(evaluation_epsilon=0.25)
             self.env = SimpleNamespace(terminate_on_task_completed=False)
-            self.mac = SimpleNamespace(msg_budget_per_agent=-1)
+            self.mac = SimpleNamespace(
+                msg_budget_per_agent=-1,
+                action_selector=SimpleNamespace(
+                    args=self.args,
+                    test_greedy=False,
+                ),
+            )
             self.test_returns = [3]
             self.test_stats = {"previous": 1}
             self.calls = 0
 
         def run(self, test_mode, return_log_stats, reset_options=None):
             assert test_mode
+            assert self.args.evaluation_epsilon == 0.0
+            assert self.mac.action_selector.test_greedy
             assert not return_log_stats
             assert reset_options["msg_budget_per_agent"] == 1
             assert self.env.terminate_on_task_completed
@@ -130,6 +139,8 @@ def test_context_success_evaluation_uses_requested_episodes_and_restores_state()
     assert runner.mac.msg_budget_per_agent == -1
     assert runner.test_returns == [3]
     assert runner.test_stats == {"previous": 1}
+    assert runner.args.evaluation_epsilon == 0.25
+    assert not runner.mac.action_selector.test_greedy
 
 
 def test_context_replays_use_checkpoint_context_and_restore_runner_state():
@@ -138,9 +149,18 @@ def test_context_replays_use_checkpoint_context_and_restore_runner_state():
         t_env = 250
 
         def __init__(self):
-            self.args = SimpleNamespace(save_test_replays=False)
+            self.args = SimpleNamespace(
+                save_test_replays=False,
+                evaluation_epsilon=0.25,
+            )
             self.env = SimpleNamespace(terminate_on_task_completed=False)
-            self.mac = SimpleNamespace(msg_budget_per_agent=-1)
+            self.mac = SimpleNamespace(
+                msg_budget_per_agent=-1,
+                action_selector=SimpleNamespace(
+                    args=self.args,
+                    test_greedy=False,
+                ),
+            )
             self.test_returns = [3]
             self.test_stats = {"previous": 1}
             self.recording_calls = []
@@ -154,6 +174,8 @@ def test_context_replays_use_checkpoint_context_and_restore_runner_state():
 
         def run(self, test_mode, return_log_stats, reset_options=None):
             assert test_mode
+            assert self.args.evaluation_epsilon == 0.0
+            assert self.mac.action_selector.test_greedy
             assert not return_log_stats
             assert self.env.terminate_on_task_completed
             assert self.mac.msg_budget_per_agent == 2
@@ -178,7 +200,7 @@ def test_context_replays_use_checkpoint_context_and_restore_runner_state():
             {
                 "n_test_replays_save": 2,
                 "video_prefix": (
-                    "training-replay/subtask_1_to_2/comms_level_2"
+                    "replay-training/subtask_1_to_2/comms_level_2"
                 ),
                 "t_env": 250,
             },
@@ -188,7 +210,7 @@ def test_context_replays_use_checkpoint_context_and_restore_runner_state():
             {
                 "t_env": 250,
                 "video_prefix": (
-                    "training-replay/subtask_1_to_2/comms_level_2"
+                    "replay-training/subtask_1_to_2/comms_level_2"
                 ),
             },
         ),
@@ -198,6 +220,8 @@ def test_context_replays_use_checkpoint_context_and_restore_runner_state():
     assert runner.mac.msg_budget_per_agent == -1
     assert runner.test_returns == [3]
     assert runner.test_stats == {"previous": 1}
+    assert runner.args.evaluation_epsilon == 0.25
+    assert not runner.mac.action_selector.test_greedy
 
 
 def test_collect_statewise_calibration_overrides_full_spawn_distribution():

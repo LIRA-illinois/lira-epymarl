@@ -27,6 +27,7 @@ from gym_multigrid.utils.subtasks import (
 
 from src.simulation.build import build_sim
 from src.simulation.context_utils import (
+    aggregate_eval_context_rows,
     plot_context_evaluation,
     plot_mixed_initial_distributions,
     plot_pg_iteration_verification,
@@ -34,7 +35,7 @@ from src.simulation.context_utils import (
     plot_task_completion_by_subtask,
 )
 from src.simulation.evaluate import (
-    collect_context_success_rate,
+    collect_context_evaluation_metrics,
     collect_statewise_calibration_row,
     record_calibration_replays,
     record_context_replays,
@@ -78,6 +79,12 @@ from src.simulation.policy_artifacts import (
     save_option_policy_weights_artifact,
     save_shared_option_policy_weights_artifacts,
     write_option_policy_manifest,
+)
+from src.utils.navigation_curriculum import (
+    navigation_start_curriculum_schedule,
+)
+from src.utils.navigation_curriculum import (
+    scheduled_near_goal_probability as _scheduled_near_goal_probability,
 )
 
 
@@ -191,10 +198,42 @@ def _train_per_comms_level_policy_worker(payload: dict) -> dict:
             simulation.finish()
 
 
+def _normalize_navigation_init_state_dist(
+    raw_dist: dict,
+    edge: tuple[int, int],
+    label: str,
+) -> dict:
+    states = raw_dist.get("states")
+    if not isinstance(states, (list, tuple)) or not states:
+        raise ValueError(f"{label} distribution for {edge} must contain states.")
+    probs = raw_dist.get("probs")
+    if probs is None:
+        probs = [1.0 / len(states)] * len(states)
+    if not isinstance(probs, (list, tuple)) or len(states) != len(probs):
+        raise ValueError(
+            f"{label} distribution for {edge} must align states and probabilities."
+        )
+    normalized_probs = [float(prob) for prob in probs]
+    if (
+        any(not np.isfinite(prob) or prob < 0.0 for prob in normalized_probs)
+        or not np.isclose(sum(normalized_probs), 1.0)
+    ):
+        raise ValueError(
+            f"{label} probabilities for {edge} must be nonnegative and sum to 1.0."
+        )
+    normalized_states = [
+        [[int(position[0]), int(position[1])] for position in joint_state]
+        for joint_state in states
+    ]
+    return {"states": normalized_states, "probs": normalized_probs}
+
+
 def _navigation_reset_options(
     args,
     edge: tuple[int, int],
     capacity: float,
+    *,
+    include_curriculum: bool = False,
 ) -> dict:
     """Convert an abstract option setting into team-navigation reset options."""
     env_args = getattr(args, "env_args", {})
@@ -210,6 +249,30 @@ def _navigation_reset_options(
         navigation_config = yaml.safe_load(config_file) or {}
     tasks = navigation_config.get("tasks", [])
     exchangeable_agents = bool(navigation_config.get("exchangeable_agents", False))
+
+    def add_curriculum_options(reset_options: dict, task: dict) -> dict:
+        if include_curriculum:
+            schedule = navigation_start_curriculum_schedule(
+                env_args,
+                navigation_config,
+            )
+            if schedule is not None:
+                reset_options["_training_start_curriculum"] = schedule
+                near_goal_dist = task.get("near_goal_init_state_dist")
+                if not isinstance(near_goal_dist, dict):
+                    raise TypeError(
+                        f"Near-goal init-state distribution for {edge} "
+                        "must be a mapping when the curriculum is enabled."
+                    )
+                reset_options["_near_goal_init_state_dist"] = (
+                    _normalize_navigation_init_state_dist(
+                        near_goal_dist,
+                        edge,
+                        "Near-goal init-state",
+                    )
+                )
+        return reset_options
+
     for task in tasks:
         if (
             int(task.get("from_state", -1)) == edge[0]
@@ -246,33 +309,23 @@ def _navigation_reset_options(
                 states = None
                 probs = None
             if states is not None:
-                if len(states) != len(probs):
-                    raise ValueError(
-                        f"Navigation init-state distribution for {edge} "
-                        "must align states and probabilities."
-                    )
-                if not np.isclose(sum(float(prob) for prob in probs), 1.0):
-                    raise ValueError(
-                        f"Navigation init-state probabilities for {edge} "
-                        "must sum to 1.0."
-                    )
-                normalized_states = [
-                    [[int(position[0]), int(position[1])] for position in joint_state]
-                    for joint_state in states
-                ]
-                return {
+                reset_options = {
                     "hl_start_state": edge[0],
                     "hl_task": list(edge),
                     "navigation_task_transition": list(edge),
                     "navigation_init_state_dist": {
-                        "states": normalized_states,
-                        "probs": [float(prob) for prob in probs],
+                        **_normalize_navigation_init_state_dist(
+                            {"states": states, "probs": probs},
+                            edge,
+                            "Navigation init-state",
+                        )
                     },
                     "aggregate_initial_states": bool(
                         task.get("exchangeable_agents", exchangeable_agents)
                     ),
                     "msg_budget_per_agent": round(float(capacity)),
                 }
+                return add_curriculum_options(reset_options, task)
             predecessor_goals = []
             aggregate_initial_states = exchangeable_agents
             for predecessor in tasks:
@@ -291,7 +344,7 @@ def _navigation_reset_options(
                         ]
                         break
             if predecessor_goals:
-                return {
+                reset_options = {
                     "hl_start_state": edge[0],
                     "hl_task": list(edge),
                     "navigation_task_transition": list(edge),
@@ -302,6 +355,7 @@ def _navigation_reset_options(
                     "aggregate_initial_states": aggregate_initial_states,
                     "msg_budget_per_agent": round(float(capacity)),
                 }
+                return add_curriculum_options(reset_options, task)
     raise ValueError(
         f"No navigation init-state distribution is configured for edge {edge}."
     )
@@ -475,6 +529,9 @@ def _sample_mixed_navigation_reset_options(
     capacities: tuple[float, ...] | list[float],
     batch_size: int,
     rng: np.random.Generator,
+    *,
+    t_env: int = 0,
+    t_max: int | None = None,
 ) -> list[dict]:
     """Sample a task, capacity, and initial joint state for each worker."""
     if batch_size <= 0:
@@ -488,9 +545,34 @@ def _sample_mixed_navigation_reset_options(
     for _ in range(batch_size):
         edge = task_edges[int(rng.integers(len(task_edges)))]
         capacity = float(rng.choice(np.asarray(capacities, dtype=np.float64)))
-        reset_options = _navigation_reset_options(args, edge, capacity)
+        reset_options = _navigation_reset_options(
+            args,
+            edge,
+            capacity,
+            include_curriculum=True,
+        )
 
         init_dist = reset_options["navigation_init_state_dist"]
+        near_goal_dist = reset_options.pop("_near_goal_init_state_dist", None)
+        schedule = reset_options.pop("_training_start_curriculum", None)
+        near_goal_start = False
+        if schedule is not None:
+            schedule_t_max = t_max
+            if schedule_t_max is None:
+                schedule_t_max = int(getattr(args, "t_max", 0))
+            near_goal_probability = _scheduled_near_goal_probability(
+                schedule,
+                t_env,
+                int(schedule_t_max),
+            )
+            if near_goal_dist is None:
+                raise ValueError(
+                    f"Navigation task {edge} enables a near-goal curriculum "
+                    "without a near_goal_init_state_dist."
+                )
+            if rng.random() < near_goal_probability:
+                init_dist = near_goal_dist
+                near_goal_start = True
         states = init_dist["states"]
         probabilities = np.asarray(init_dist["probs"], dtype=np.float64)
         if len(states) != len(probabilities) or len(states) == 0:
@@ -505,6 +587,7 @@ def _sample_mixed_navigation_reset_options(
             "states": [chosen_state],
             "probs": [1.0],
         }
+        reset_options["near_goal_start"] = near_goal_start
         reset_options["msg_budget_per_agent"] = round(float(capacity))
         sampled_options.append(reset_options)
     return sampled_options
@@ -1846,12 +1929,34 @@ class UnifiedHierarchicalSeedRunner:
                             edge,
                             capacity,
                         )
-                        success_rate = collect_context_success_rate(
+                        evaluation_metrics = collect_context_evaluation_metrics(
                             candidate_runner,
                             reset_options=reset_options,
                             communication_capacity=capacity,
                             n_eval_eps=n_eval_eps,
                         )
+                        capacity_suffix = _comms_level_wandb_suffix(capacity)
+                        logger_metric_suffix = getattr(
+                            self.logger,
+                            "metric_suffix",
+                            "",
+                        )
+                        key_capacity_suffix = (
+                            ""
+                            if logger_metric_suffix.endswith(capacity_suffix)
+                            else capacity_suffix
+                        )
+                        context_suffix = (
+                            f"/subtask_{edge[0]}_to_{edge[1]}{key_capacity_suffix}"
+                        )
+                        log_stat = getattr(self.logger, "log_stat", None)
+                        if callable(log_stat):
+                            for metric_key, value in evaluation_metrics.items():
+                                log_stat(
+                                    f"{metric_key}{context_suffix}",
+                                    float(value),
+                                    checkpoint_t,
+                                )
                         record_context_replays(
                             candidate_runner,
                             reset_options=reset_options,
@@ -1869,13 +1974,40 @@ class UnifiedHierarchicalSeedRunner:
                                 "hl_start_state": edge[0],
                                 "subtask_idx": subtask_idx,
                                 "msg_budget_per_agent": capacity,
-                                "test_task_completed_mean": success_rate,
-                                "test_n_episodes": n_eval_eps,
                                 "t_env": checkpoint_t,
+                                **evaluation_metrics,
                             }
                         )
 
                 training_eval_rows.extend(checkpoint_rows)
+                log_stat = getattr(self.logger, "log_stat", None)
+                if callable(log_stat):
+                    capacity_metrics = aggregate_eval_context_rows(
+                        pd.DataFrame.from_records(checkpoint_rows),
+                        ["msg_budget_per_agent"],
+                    )
+                    logger_metric_suffix = (
+                        getattr(self.logger, "metric_suffix", "") or ""
+                    )
+                    for row in capacity_metrics.to_dict("records"):
+                        capacity_suffix = _comms_level_wandb_suffix(
+                            row["msg_budget_per_agent"]
+                        )
+                        key_capacity_suffix = (
+                            ""
+                            if logger_metric_suffix.endswith(capacity_suffix)
+                            else capacity_suffix
+                        )
+                        for metric_key, value in row.items():
+                            if not metric_key.startswith("test_") or pd.isna(value):
+                                continue
+                            numeric_value = float(value)
+                            if np.isfinite(numeric_value):
+                                log_stat(
+                                    f"{metric_key}{key_capacity_suffix}",
+                                    numeric_value,
+                                    checkpoint_t,
+                                )
                 checkpoint_df = pd.DataFrame.from_records(training_eval_rows)
                 checkpoint_dir = join(
                     artifact_root,
@@ -1910,6 +2042,8 @@ class UnifiedHierarchicalSeedRunner:
                     capacities,
                     candidate_runner.batch_size,
                     rng,
+                    t_env=candidate_runner.t_env,
+                    t_max=int(candidate_args.t_max),
                 )
                 for options in batch_reset_options:
                     init_state_dist = options["navigation_init_state_dist"]
@@ -2490,19 +2624,34 @@ class UnifiedHierarchicalSeedRunner:
                     f"budget_{budget_token}",
                 )
                 training_roots.append(budget_root)
-                budget_rows, budget_policy_bank = self.train_shared_conditional_policy(
-                    hierarchical_config,
-                    budget_root,
-                    policy_seed,
-                    task_edges,
-                    [capacity],
-                    n_calibration,
-                    condition_on_msg_budget=False,
-                    unique_policy_per_msg_budget=True,
-                    policy_config_hash=config_hash,
-                    run_phase="per_comms_level_policy_frozen",
-                    wandb_key_suffix=_comms_level_wandb_suffix(capacity),
+                previous_metric_suffix = getattr(
+                    self.logger,
+                    "metric_suffix",
+                    None,
                 )
+                if previous_metric_suffix is not None:
+                    self.logger.metric_suffix = (
+                        f"{previous_metric_suffix}{_comms_level_wandb_suffix(capacity)}"
+                    )
+                try:
+                    budget_rows, budget_policy_bank = (
+                        self.train_shared_conditional_policy(
+                            hierarchical_config,
+                            budget_root,
+                            policy_seed,
+                            task_edges,
+                            [capacity],
+                            n_calibration,
+                            condition_on_msg_budget=False,
+                            unique_policy_per_msg_budget=True,
+                            policy_config_hash=config_hash,
+                            run_phase="per_comms_level_policy_frozen",
+                            wandb_key_suffix=_comms_level_wandb_suffix(capacity),
+                        )
+                    )
+                finally:
+                    if previous_metric_suffix is not None:
+                        self.logger.metric_suffix = previous_metric_suffix
                 calibration_rows.extend(budget_rows)
                 policy_bank.update(budget_policy_bank)
 
@@ -2636,12 +2785,14 @@ class UnifiedHierarchicalSeedRunner:
             },
         )
         if parallel_training:
-            calibration_rows, policy_bank = self.load_frozen_per_comms_level_policies(
-                hierarchical_config,
-                artifact_root,
-                policy_seed,
-                task_edges,
-                capacities,
+            calibration_rows, policy_bank = (
+                self.load_frozen_per_comms_level_policies(
+                    hierarchical_config,
+                    artifact_root,
+                    policy_seed,
+                    task_edges,
+                    capacities,
+                )
             )
         return calibration_rows, policy_bank
 

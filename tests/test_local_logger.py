@@ -73,12 +73,8 @@ def test_local_logger_persists_worker_metrics_and_replays(tmp_path, monkeypatch)
     ).read_bytes() == b"video"
     assert any("training/evaluation" in record for record in logged_data)
     assert any("test/replay" in record for record in logged_data)
-    assert any(
-        "metrics/loss/comms_level_1.0" in record for record in logged_data
-    )
-    assert any(
-        "metrics/epsilon/comms_level_1.0" in record for record in logged_data
-    )
+    assert any("metrics/loss/comms_level_1.0" in record for record in logged_data)
+    assert any("metrics/epsilon/comms_level_1.0" in record for record in logged_data)
 
 
 def test_main_logger_groups_scalar_metrics_under_metrics_namespace(
@@ -115,9 +111,24 @@ def test_main_logger_groups_scalar_metrics_under_metrics_namespace(
         ),
     )
     logger.log_stat("loss", 0.25, 10)
+    logger.metric_suffix = "/comms_level_1.0"
+    logger.log_stat("epsilon", 0.9, 10)
+    logger.log_stat("test_return_mean", 0.75, 10)
+    logger.metric_suffix = "/comms_level_0.0"
+    logger.log_stat("epsilon", 1.0, 0)
     logger.finish()
 
     assert any(record.get("metrics/loss") == 0.25 for record in logged_data)
+    assert any(
+        record.get("metrics/test_return_mean/comms_level_1.0") == 0.75
+        for record in logged_data
+    )
+    assert any(
+        record.get("metrics/epsilon/comms_level_1.0") == 0.9 for record in logged_data
+    )
+    assert any(
+        record.get("metrics/epsilon/comms_level_0.0") == 1.0 for record in logged_data
+    )
     assert not any("loss" in record for record in logged_data)
 
 

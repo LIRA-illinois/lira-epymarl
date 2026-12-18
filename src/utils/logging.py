@@ -52,8 +52,9 @@ class MainLogger:
         self.data_tables: dict = {}
         self.step_metric = "t_env"
         self.log_suffix = ""
-        self._last_epsilon = None
-        self._last_epsilon_t_env = None
+        self.metric_suffix = ""
+        self._last_epsilon: dict[str, float] = {}
+        self._last_epsilon_t_env: dict[str, int] = {}
 
         self._setup(config, args)
 
@@ -171,16 +172,20 @@ class MainLogger:
         if key == "epsilon":
             epsilon = float(value)
             t_env = int(t)
-            if self._last_epsilon_t_env is not None:
-                if t_env < self._last_epsilon_t_env:
+            epsilon_scope = f"{self.log_suffix}{self.metric_suffix}"
+            last_epsilon_t_env = self._last_epsilon_t_env.get(epsilon_scope)
+            last_epsilon = self._last_epsilon.get(epsilon_scope)
+            if last_epsilon_t_env is not None:
+                if t_env < last_epsilon_t_env:
                     return
                 if (
-                    epsilon > float(self._last_epsilon) + 1e-9
-                    and t_env >= self._last_epsilon_t_env
+                    last_epsilon is not None
+                    and epsilon > last_epsilon + 1e-9
+                    and t_env >= last_epsilon_t_env
                 ):
                     return
-            self._last_epsilon = epsilon
-            self._last_epsilon_t_env = t_env
+            self._last_epsilon[epsilon_scope] = epsilon
+            self._last_epsilon_t_env[epsilon_scope] = t_env
         # used for printing stats periodically
         self.stats[key].append((t, value))
 
@@ -191,7 +196,8 @@ class MainLogger:
                 self.wandb_current_data = {}
 
             self.wandb_current_t = t
-            self.wandb_current_data[_wandb_metric_key(key, self.log_suffix)] = value
+            metric_suffix = f"{self.log_suffix}{self.metric_suffix}"
+            self.wandb_current_data[_wandb_metric_key(key, metric_suffix)] = value
 
     def log_image(self, image_path: str, t: int, key: str = "") -> None:
         if self.use_wandb:

@@ -74,9 +74,13 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
                         "from_state": 0,
                         "to_state": 1,
                         "goal_assignment": "one_to_one",
-                        "goal_positions": [[2, 1], [2, 2], [2, 3]],
+                        "goal_positions": [[3, 1], [3, 2], [3, 3]],
                         "init_state_dist": {
                             "states": [[[1, 1], [1, 2], [1, 3]]],
+                            "probs": [1.0],
+                        },
+                        "near_goal_init_state_dist": {
+                            "states": [[[2, 1], [2, 2], [2, 3]]],
                             "probs": [1.0],
                         },
                     },
@@ -85,9 +89,13 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
                         "from_state": 1,
                         "to_state": 2,
                         "goal_assignment": "one_to_one",
-                        "goal_positions": [[3, 1], [3, 2], [3, 3]],
+                        "goal_positions": [[4, 1], [4, 2], [4, 3]],
                         "init_state_dist": {
-                            "states": [[[2, 1], [2, 2], [2, 3]]],
+                            "states": [[[3, 1], [3, 2], [3, 3]]],
+                            "probs": [1.0],
+                        },
+                        "near_goal_init_state_dist": {
+                            "states": [[[3, 1], [3, 2], [3, 3]]],
                             "probs": [1.0],
                         },
                     },
@@ -125,8 +133,7 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
                 "pg_values": [0.1],
                 "epsilon_est": 0.1,
                 "beta": 0.95,
-                "epsilon_p": 0.1,
-                "n_max": 1,
+                "epsilon_p": 0.2,
                 "n_calibration_episodes": 2,
                 "held_out_episodes": 1,
                 "max_iterations": 1,
@@ -142,12 +149,17 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             "n_agents": 3,
             "n_agents_delay": 1,
             "team_delay_prob": 0.5,
-            "width": 5,
+            "width": 6,
             "height": 5,
             "max_episode_steps": 2,
             "goal_type": "simultaneous_arrival",
             "terminate_on_task_completed": True,
             "msg_budget_per_agent": [0, 1],
+            "navigation_start_curriculum": {
+                "enabled": True,
+                "initial_near_goal_probability": 1.0,
+                "final_near_goal_probability": 1.0,
+            },
         }
     )
 
@@ -159,12 +171,63 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
         metrics = pd.read_csv(budget_root / "training_metrics.csv")
         budget_token = budget_root.name.removeprefix("budget_")
         loss_metrics = metrics.loc[
-            metrics["key"]
-            == f"metrics/loss/comms_level_{float(budget_token)}",
+            metrics["key"] == f"metrics/loss/comms_level_{float(budget_token)}",
             "value",
         ]
         assert not loss_metrics.empty
         assert np.isfinite(loss_metrics.to_numpy()).all()
+
+        evaluation_metric_keys = set(
+            metrics.loc[metrics["key"].str.startswith("metrics/test_"), "key"]
+        )
+        training_near_goal_key = (
+            f"metrics/near_goal_start_mean/comms_level_{float(budget_token)}"
+        )
+        training_near_goal = metrics.loc[
+            metrics["key"] == training_near_goal_key,
+            "value",
+        ]
+        assert not training_near_goal.empty
+        assert training_near_goal.eq(1.0).all()
+        evaluation_near_goal = metrics.loc[
+            metrics["key"].str.startswith("metrics/test_near_goal_start_mean/"),
+            "value",
+        ]
+        assert not evaluation_near_goal.empty
+        assert evaluation_near_goal.eq(0.0).all()
+        assert any(
+            key.startswith("metrics/test_return_mean/subtask_")
+            and key.endswith(f"/comms_level_{float(budget_token)}")
+            for key in evaluation_metric_keys
+        )
+        assert any(
+            key.startswith("metrics/test_task_completed_mean/subtask_")
+            and key.endswith(f"/comms_level_{float(budget_token)}")
+            for key in evaluation_metric_keys
+        )
+        aggregate_return_key = (
+            f"metrics/test_return_mean/comms_level_{float(budget_token)}"
+        )
+        assert aggregate_return_key in evaluation_metric_keys
+        aggregate_returns = metrics.loc[
+            metrics["key"] == aggregate_return_key
+        ]
+        assert not aggregate_returns.empty
+        for _, aggregate_row in aggregate_returns.iterrows():
+            context_returns = metrics.loc[
+                metrics["key"].str.startswith(
+                    "metrics/test_return_mean/subtask_"
+                )
+                & metrics["t_env"].eq(aggregate_row["t_env"]),
+                "value",
+            ].to_numpy()
+            assert len(context_returns) == 2
+            assert np.isclose(aggregate_row["value"], context_returns.mean())
+        assert any(
+            key.startswith("metrics/test_episode_had_delay_mean/subtask_")
+            and key.endswith(f"/comms_level_{float(budget_token)}")
+            for key in evaluation_metric_keys
+        )
 
         context_samples = pd.read_csv(
             budget_root / f"training_context_samples_seed_{seed}.csv"
@@ -181,6 +244,9 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             budget_root / f"training_checkpoint_eval_seed_{seed}.csv"
         )
         assert set(checkpoint_evaluations["hl_task"]) == {"[0, 1]", "[1, 2]"}
+        assert set(checkpoint_evaluations["test_n_episodes"]) == {1}
+        assert "test_return_mean" in checkpoint_evaluations
+        assert "test_return_std" in checkpoint_evaluations
         assert list((budget_root / "replays_saved").rglob("*.mp4"))
         assert (
             budget_root / "option_calibration" / f"seed_{seed}" / "calibration.json"
@@ -200,6 +266,14 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
         / "per_comms_level"
         / "training"
         / "test_task_completed_mean.png"
+    ).is_file()
+    assert (
+        artifact_root
+        / "comms_eval"
+        / f"seed_{seed}"
+        / "per_comms_level"
+        / "training"
+        / "test_return_mean.png"
     ).is_file()
     assert logged_plot_prefixes.count(f"comms_eval_figs/seed_{seed}/training") == 1
     assert logged_plot_prefixes.count(f"comms_eval_figs/seed_{seed}/final") == 1

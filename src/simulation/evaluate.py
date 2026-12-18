@@ -48,7 +48,7 @@ def run_eval_episodes(
     elif task_state is not None:
         prefix_parts.append(f"task_{int(task_state)}")
     if msg_budget_per_agent is not None:
-        prefix_parts.append(f"comms_level_{msg_budget_per_agent}")
+        prefix_parts.append(f"comms_level_{msg_budget_per_agent:.2f}")
     file_name_prefix = "/".join(prefix_parts)
 
     # Process-backed runners expose environment controls through runner methods.
@@ -195,7 +195,12 @@ def record_calibration_replays(
 
 
 @contextmanager
-def _evaluation_runner_context(runner, communication_capacity: float):
+def _evaluation_runner_context(
+    runner,
+    communication_capacity: float,
+    *,
+    force_greedy: bool = False,
+):
     previous_termination_setting = None
     restore_termination_setting = False
     previous_budget = None
@@ -205,10 +210,42 @@ def _evaluation_runner_context(runner, communication_capacity: float):
         previous_budget = mac.msg_budget_per_agent
         restore_budget = True
 
+    action_selector = getattr(mac, "action_selector", None)
+    evaluation_args = []
+    if force_greedy:
+        seen_args = set()
+        for args in (
+            getattr(runner, "args", None),
+            getattr(action_selector, "args", None),
+        ):
+            if (
+                args is not None
+                and hasattr(args, "evaluation_epsilon")
+                and id(args) not in seen_args
+            ):
+                evaluation_args.append((args, args.evaluation_epsilon))
+                seen_args.add(id(args))
+        restore_test_greedy = hasattr(action_selector, "test_greedy")
+        previous_test_greedy = (
+            action_selector.test_greedy if restore_test_greedy else None
+        )
+        if not evaluation_args and not restore_test_greedy:
+            raise RuntimeError(
+                "The evaluation runner cannot be configured for greedy actions."
+            )
+    else:
+        restore_test_greedy = False
+        previous_test_greedy = None
+
     test_returns_snapshot = list(getattr(runner, "test_returns", []))
     test_stats_snapshot = dict(getattr(runner, "test_stats", {}))
 
     try:
+        for args, _ in evaluation_args:
+            args.evaluation_epsilon = 0.0
+        if restore_test_greedy:
+            action_selector.test_greedy = True
+
         if callable(getattr(runner, "get_env_attr", None)) and callable(
             getattr(runner, "set_env_attr", None)
         ):
@@ -230,6 +267,10 @@ def _evaluation_runner_context(runner, communication_capacity: float):
             runner.test_returns = test_returns_snapshot
         if hasattr(runner, "test_stats"):
             runner.test_stats = test_stats_snapshot
+        for args, previous_epsilon in evaluation_args:
+            args.evaluation_epsilon = previous_epsilon
+        if restore_test_greedy:
+            action_selector.test_greedy = previous_test_greedy
         if restore_budget and mac is not None:
             mac.msg_budget_per_agent = previous_budget
         if restore_termination_setting:
@@ -242,13 +283,123 @@ def _evaluation_runner_context(runner, communication_capacity: float):
                 runner.env.terminate_on_task_completed = previous_termination_setting
 
 
+def collect_context_evaluation_metrics(
+    runner,
+    reset_options: dict,
+    communication_capacity: float,
+    n_eval_eps: int,
+) -> dict[str, float]:
+    """Evaluate one task/budget context and summarize exactly the requested episodes."""
+    if n_eval_eps <= 0:
+        raise ValueError("n_eval_eps must be greater than zero.")
+
+    reset_options = deepcopy(reset_options)
+    batch_size = max(1, int(getattr(runner, "batch_size", 1)))
+    n_calls = -(-n_eval_eps // batch_size)
+    final_infos = []
+    episode_returns = []
+    episode_lengths = []
+    batch_metrics_available = True
+
+    with _evaluation_runner_context(
+        runner,
+        communication_capacity,
+        force_greedy=True,
+    ):
+        for _ in range(n_calls):
+            result = runner.run(
+                test_mode=True,
+                return_log_stats=True,
+                reset_options=reset_options,
+            )
+            if not isinstance(result, dict):
+                raise TypeError(
+                    "Evaluation runner did not return terminal episode info."
+                )
+            call_infos = result.get("final_infos")
+            if call_infos is None:
+                final_info = result.get("final_info")
+                call_infos = [final_info] if final_info is not None else []
+            batch = result.get("batch")
+            take = min(len(call_infos), n_eval_eps - len(final_infos))
+            for info in call_infos[:take]:
+                if info is None:
+                    raise RuntimeError(
+                        "Evaluation runner did not return terminal episode info."
+                    )
+                final_infos.append(info)
+            if batch_metrics_available:
+                try:
+                    rewards = batch["reward"]
+                    filled = batch["filled"]
+                except (TypeError, KeyError, ValueError):
+                    batch_metrics_available = False
+                    episode_returns.clear()
+                    episode_lengths.clear()
+                else:
+                    if hasattr(rewards, "detach"):
+                        rewards = rewards.detach().cpu().numpy()
+                    rewards = np.asarray(rewards)
+                    if hasattr(filled, "detach"):
+                        filled = filled.detach().cpu().numpy()
+                    filled = np.asarray(filled)
+                    call_returns = rewards.sum(axis=1)
+                    call_lengths = filled.sum(axis=1).reshape(-1) - 1
+                    episode_returns.extend(call_returns[:take])
+                    episode_lengths.extend(call_lengths[:take])
+
+    if len(final_infos) != n_eval_eps:
+        raise RuntimeError(
+            f"Evaluation runner returned terminal info for {len(final_infos)} "
+            f"of {n_eval_eps} requested episodes."
+        )
+    if batch_metrics_available and (
+        len(episode_returns) != n_eval_eps or len(episode_lengths) != n_eval_eps
+    ):
+        raise RuntimeError(
+            "Evaluation runner returned batch data for a different number of "
+            "episodes than its terminal info."
+        )
+
+    metrics = {"test_n_episodes": float(n_eval_eps)}
+    if batch_metrics_available:
+        metrics["test_ep_length_mean"] = float(np.mean(episode_lengths))
+        return_values = np.asarray(episode_returns)
+        if bool(getattr(getattr(runner, "args", None), "common_reward", True)):
+            return_values = return_values.reshape(n_eval_eps, -1).sum(axis=-1)
+            metrics["test_return_mean"] = float(np.mean(return_values))
+            metrics["test_return_std"] = float(np.std(return_values))
+        else:
+            return_values = return_values.reshape(n_eval_eps, -1)
+            for agent_idx in range(return_values.shape[-1]):
+                metrics[f"test_agent_{agent_idx}_return_mean"] = float(
+                    np.mean(return_values[:, agent_idx])
+                )
+                metrics[f"test_agent_{agent_idx}_return_std"] = float(
+                    np.std(return_values[:, agent_idx])
+                )
+            total_returns = return_values.sum(axis=-1)
+            metrics["test_total_return_mean"] = float(np.mean(total_returns))
+            metrics["test_total_return_std"] = float(np.std(total_returns))
+
+    info_keys = set().union(*(info.keys() for info in final_infos))
+    for key in info_keys - {"final_state"}:
+        values = [info.get(key) for info in final_infos]
+        if all(
+            isinstance(value, (bool, int, float, np.bool_, np.integer, np.floating))
+            for value in values
+        ):
+            metrics[f"test_{key}_mean"] = float(np.mean(values))
+    return metrics
+
+
 def collect_context_success_rate(
     runner,
     reset_options: dict,
     communication_capacity: float,
     n_eval_eps: int,
 ) -> float:
-    """Evaluate one task/budget context over its configured start-state distribution."""
+    """Evaluate one task/budget context and return its task-completion rate."""
     if n_eval_eps <= 0:
         raise ValueError("n_eval_eps must be greater than zero.")
 
@@ -257,7 +408,11 @@ def collect_context_success_rate(
     n_calls = -(-n_eval_eps // batch_size)
     final_infos = []
 
-    with _evaluation_runner_context(runner, communication_capacity):
+    with _evaluation_runner_context(
+        runner,
+        communication_capacity,
+        force_greedy=True,
+    ):
         for _ in range(n_calls):
             result = runner.run(
                 test_mode=True,
@@ -315,7 +470,11 @@ def record_context_replays(
         f"subtask_{subtask_edge[0]}_to_{subtask_edge[1]}/"
         f"comms_level_{communication_capacity}"
     )
-    with _evaluation_runner_context(runner, communication_capacity):
+    with _evaluation_runner_context(
+        runner,
+        communication_capacity,
+        force_greedy=True,
+    ):
         runner.start_recording(
             n_test_replays_save=n_replays,
             video_prefix=prefix,
