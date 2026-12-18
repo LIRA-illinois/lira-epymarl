@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="590" viewBox="0 0 1040 590" role="img" aria-labelledby="title desc">
+  <title id="title">Final task completion for the two start-branch subtasks</title>
+  <desc id="desc">Grouped bars compare upper task 0 to 1 and lower task 0 to 3 across message budgets 0, 1, and 2, for team delay probabilities 0.05 and 0.10.</desc>
+  <rect width="1040" height="590" fill="#ffffff"/>
+  <text x="520" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#172033">Final completion: start to upper vs. lower hallway</text>
+  <text x="520" y="61" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#475569">Mean over 3 seeds; 20 full-start contexts per seed; 100 evaluation episodes per context</text>
+
+  <text x="285" y="98" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#172033">Team delay probability = 0.05</text>
+  <text x="755" y="98" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#172033">Team delay probability = 0.10</text>
+
+  <g font-family="Arial, sans-serif" font-size="12" fill="#475569">
+    <text x="54" y="425" text-anchor="end">0</text>
+    <text x="54" y="325" text-anchor="end">20</text>
+    <text x="54" y="225" text-anchor="end">40</text>
+    <text x="54" y="125" text-anchor="end">60%</text>
+    <text x="524" y="425" text-anchor="end">0</text>
+    <text x="524" y="325" text-anchor="end">20</text>
+    <text x="524" y="225" text-anchor="end">40</text>
+    <text x="524" y="125" text-anchor="end">60%</text>
+  </g>
+  <g stroke="#cbd5e1" stroke-width="1">
+    <line x1="70" y1="420" x2="490" y2="420"/><line x1="70" y1="320" x2="490" y2="320"/>
+    <line x1="70" y1="220" x2="490" y2="220"/><line x1="70" y1="120" x2="490" y2="120"/>
+    <line x1="540" y1="420" x2="960" y2="420"/><line x1="540" y1="320" x2="960" y2="320"/>
+    <line x1="540" y1="220" x2="960" y2="220"/><line x1="540" y1="120" x2="960" y2="120"/>
+  </g>
+
+  <g fill="#2563eb">
+    <rect x="115" y="420" width="40" height="0"/><rect x="255" y="377" width="40" height="43"/><rect x="395" y="236" width="40" height="184"/>
+    <rect x="585" y="420" width="40" height="0"/><rect x="725" y="377.5" width="40" height="42.5"/><rect x="865" y="184" width="40" height="236"/>
+  </g>
+  <g fill="#f97316">
+    <rect x="160" y="420" width="40" height="0"/><rect x="300" y="338.5" width="40" height="81.5"/><rect x="440" y="134.8" width="40" height="285.2"/>
+    <rect x="630" y="420" width="40" height="0"/><rect x="770" y="336" width="40" height="84"/><rect x="910" y="163.5" width="40" height="256.5"/>
+  </g>
+
+  <g font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#172033" text-anchor="middle">
+    <text x="135" y="408">0.0%</text><text x="180" y="408">0.0%</text>
+    <text x="275" y="366">8.6%</text><text x="320" y="327">16.3%</text>
+    <text x="415" y="225">36.8%</text><text x="460" y="124">57.0%</text>
+    <text x="605" y="408">0.0%</text><text x="650" y="408">0.0%</text>
+    <text x="745" y="366">8.5%</text><text x="790" y="324">16.8%</text>
+    <text x="885" y="173">47.2%</text><text x="930" y="152">51.3%</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="14" fill="#334155" text-anchor="middle">
+    <text x="157" y="449">0</text><text x="297" y="449">1</text><text x="437" y="449">2</text>
+    <text x="627" y="449">0</text><text x="767" y="449">1</text><text x="907" y="449">2</text>
+    <text x="280" y="472">Message budget per agent</text><text x="750" y="472">Message budget per agent</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="14" fill="#334155">
+    <rect x="305" y="505" width="16" height="16" rx="2" fill="#2563eb"/>
+    <text x="329" y="518">0 -> 1 (upper)</text>
+    <rect x="500" y="505" width="16" height="16" rx="2" fill="#f97316"/>
+    <text x="524" y="518">0 -> 3 (lower)</text>
+  </g>
+  <text x="520" y="558" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#64748b">Bars summarize final-context CSVs; they do not show uncertainty intervals or individual-seed variation.</text>
+</svg>

@@ -1,0 +1,9 @@
+# Run all six Exp55 jobs on Jaye-PC; Exp56 runs there concurrently as well.
+ray_cluster:
+  hosts:
+    - name: jaye-pc
+      n_runners: 0
+    - name: ganymede
+      n_runners: 0
+    - name: titan
+      n_runners: 3

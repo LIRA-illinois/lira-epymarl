@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="430" viewBox="0 0 860 430" role="img" aria-labelledby="title desc">
+  <title id="title">High-level frontier feasibility for Exp55</title>
+  <desc id="desc">A six by five matrix shows the status of 30 frontier points across three seeds, two delay settings, and five values of p_g. Three points are certified, all at p_g 0.1.</desc>
+  <rect width="860" height="430" fill="#ffffff"/>
+  <text x="430" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#172033">High-level frontier search: 3 of 30 points certified</text>
+  <text x="430" y="59" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#475569">Rows are delay condition / seed; columns are p_g values from the saved frontier CSVs.</text>
+
+  <g font-family="Arial, sans-serif" font-size="13" fill="#334155" text-anchor="middle">
+    <text x="360" y="95">0.10</text><text x="435" y="95">0.25</text><text x="510" y="95">0.50</text><text x="585" y="95">0.75</text><text x="660" y="95">0.90</text>
+  </g>
+  <text x="42" y="95" font-family="Arial, sans-serif" font-size="13" fill="#334155">team delay</text>
+  <text x="185" y="95" font-family="Arial, sans-serif" font-size="13" fill="#334155">seed</text>
+
+  <g font-family="Arial, sans-serif" font-size="13" fill="#334155">
+    <text x="42" y="137">0.05</text><text x="42" y="185">0.05</text><text x="42" y="233">0.05</text>
+    <text x="42" y="281">0.10</text><text x="42" y="329">0.10</text><text x="42" y="377">0.10</text>
+    <text x="185" y="137">615364</text><text x="185" y="185">798938</text><text x="185" y="233">821080</text>
+    <text x="185" y="281">615364</text><text x="185" y="329">798938</text><text x="185" y="377">821080</text>
+  </g>
+  <g stroke="#ffffff" stroke-width="3">
+    <!-- Delay .05, seed 615364: all infeasible -->
+    <rect x="325" y="112" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="400" y="112" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="112" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="112" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="112" width="70" height="34" rx="4" fill="#efb2ad"/>
+    <!-- Delay .05, seed 798938: pg .1 certified -->
+    <rect x="325" y="160" width="70" height="34" rx="4" fill="#86c99b"/><rect x="400" y="160" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="160" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="160" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="160" width="70" height="34" rx="4" fill="#efb2ad"/>
+    <!-- Delay .05, seed 821080: all infeasible -->
+    <rect x="325" y="208" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="400" y="208" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="208" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="208" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="208" width="70" height="34" rx="4" fill="#efb2ad"/>
+    <!-- Delay .10, seed 615364: all infeasible -->
+    <rect x="325" y="256" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="400" y="256" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="256" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="256" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="256" width="70" height="34" rx="4" fill="#efb2ad"/>
+    <!-- Delay .10, seed 798938: pg .1 certified -->
+    <rect x="325" y="304" width="70" height="34" rx="4" fill="#86c99b"/><rect x="400" y="304" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="304" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="304" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="304" width="70" height="34" rx="4" fill="#efb2ad"/>
+    <!-- Delay .10, seed 821080: pg .1 certified -->
+    <rect x="325" y="352" width="70" height="34" rx="4" fill="#86c99b"/><rect x="400" y="352" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="475" y="352" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="550" y="352" width="70" height="34" rx="4" fill="#efb2ad"/><rect x="625" y="352" width="70" height="34" rx="4" fill="#efb2ad"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="13" fill="#334155">
+    <rect x="720" y="126" width="18" height="18" rx="3" fill="#86c99b"/><text x="746" y="140">Certified</text>
+    <rect x="720" y="158" width="18" height="18" rx="3" fill="#efb2ad"/><text x="746" y="172">Infeasible</text>
+  </g>
+  <text x="430" y="412" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#64748b">All three certified frontier points were at p_g = 0.10. Verification artifacts cover those three candidate runs.</text>
+</svg>

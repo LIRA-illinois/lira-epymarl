@@ -53,11 +53,11 @@ parameters:
   # Environment config
   ##################
   batch_size_run:
-    values: [4]
+    values: [10]
   t_max:
-    values: [5_000_000]
+    values: [8_000_000]
   epsilon_anneal_time:
-    values: [2_500_000]
+    values: [3_000_000]
   lr:
     values: [0.00005]
   test_nepisode:
@@ -74,17 +74,24 @@ parameters:
 
   env-config:
     values: [team-nav-v0]
+  # Mix 1-step near-goal starts into training (20% -> 5%); evaluation remains full-start.
   env_args.navigation_config:
     values:
       [
-        submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents.yaml,
+        submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml,
       ]
+  env_args.navigation_start_curriculum.enabled:
+    values: [True]
+  env_args.navigation_start_curriculum.initial_near_goal_probability:
+    values: [0.2]
+  env_args.navigation_start_curriculum.final_near_goal_probability:
+    values: [0.05]
   env_args.hierarchical:
     values: [True]
   env_args.n_agents:
     values: [3]
   env_args.team_delay_prob:
-    values: [0.05, 0.1]
+    values: [0.1]
   correlated_exploration:
     values: [True]
   correlated_exploration_prob:
@@ -104,39 +111,11 @@ parameters:
         low_level_policy_strategy: per_comms_level
         per_comms_level_workers: 1
         task_sequence: [[0, 1], [0, 3], [1, 2], [3, 2], [2, 4]]
-        pg_values: [0.1, 0.25, 0.5, 0.75, 0.9]
+        pg_values: [0.0, 0.1, 0.25, 0.4, 0.5]
         epsilon_est: 0.01
         beta: 0.95
         epsilon_p: 0.05
-        n_max: 5
         n_calibration_episodes: 100
         held_out_episodes: 50
         max_iterations: 10
         resume: none
-
-conditional_parameters:
-  env_args.n_agents:
-    3:
-      env_args.map_name:
-        values: [3ga_2h_merge_project_goal]
-      env_args.navigation_config:
-        values:
-          [
-            submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents.yaml,
-          ]
-      env_args.n_agents_delay:
-        values: [3]
-      msg_budget_per_agent:
-        values: [[0, 1, 2]]
-    # 5:
-    #   env_args.map_name:
-    #     values: [5ga_1r_two_level_small_hall]
-    #   env_args.navigation_config:
-    #     values:
-    #       [
-    #         submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_branching_two_goals_small_hall_5_agents.yaml,
-    #       ]
-    #   env_args.n_agents_delay:
-    #     values: [5]
-    #   msg_budget_per_agent:
-    #     values: [[0, 1, 2, 3, 4]]
