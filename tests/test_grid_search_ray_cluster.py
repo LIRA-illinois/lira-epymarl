@@ -631,6 +631,10 @@ def test_checkout_update_fast_forwards_without_resetting_or_cleaning(
     assert captured["cwd"] == str(tmp_path)
     assert "git pull --ff-only" in shell_script
     assert "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper'" in shell_script
+    assert (
+        "git status --short --ignore-submodules=none --untracked-files=no -- . "
+        "':(exclude)cms_paper'"
+    ) in shell_script
     assert "git submodule foreach" not in shell_script
     assert "git submodule sync --recursive -- . ':(exclude)cms_paper'" in shell_script
     assert (
@@ -671,7 +675,10 @@ def test_prepare_node_remote_uses_nested_cms_aware_task(tmp_path, monkeypatch):
     assert "git diff --ignore-submodules=none --quiet -- . ':(exclude)cms_paper'" in script
     assert "git submodule foreach" not in script
     assert "git submodule update --init --recursive -- . ':(exclude)cms_paper'" in script
-    assert "git status --short --ignore-submodules=none --untracked-files=no" in script
+    assert (
+        "git status --short --ignore-submodules=none --untracked-files=no -- . "
+        "':(exclude)cms_paper'"
+    ) in script
 
 
 def test_preflight_accepts_python_minor_and_tooling_differences(capsys):
