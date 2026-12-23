@@ -213,6 +213,13 @@ class SharedMemoryParallelRunner:
             ]
         self.batch.update(data, ts=ts)
 
+    def _update_render_time(self, active: list[int]) -> None:
+        if self._recording_folder is None or 0 not in active:
+            return
+        conn = self.parent_conns[0]
+        conn.send(("set_attr", ("t_render", self.t)))
+        conn.recv()
+
     def run(
         self,
         test_mode: bool = False,
@@ -268,10 +275,9 @@ class SharedMemoryParallelRunner:
             )
 
             action_idx = 0
+            self._update_render_time(active)
             for idx, conn in enumerate(self.parent_conns):
                 if not terminated[idx]:
-                    conn.send(("set_attr", ("t_render", self.t)))
-                    conn.recv()
                     conn.send(("step", cpu_actions[action_idx]))
                     action_idx += 1
 

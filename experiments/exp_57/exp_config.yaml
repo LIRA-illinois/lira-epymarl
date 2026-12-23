@@ -72,6 +72,8 @@ parameters:
 
   msg_filter_type:
     values: [hard_topk]
+  msg_budget_per_agent:
+    values: [[0, 1, 2]]
 
   env-config:
     values: [team-nav-v0]
@@ -94,6 +96,8 @@ parameters:
   env_args.hierarchical:
     values: [True]
   env_args.n_agents:
+    values: [3]
+  env_args.n_agents_delay:
     values: [3]
   env_args.team_delay_prob:
     values: [0.1]

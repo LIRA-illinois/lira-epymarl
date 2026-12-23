@@ -1,0 +1,16 @@
+seed,pg,context_id,status,ours_outcome,search_error,ours_cost,baseline_cost,empirical_goal_probability,empirical_cost,candidate_count,task_greedy_cost,comms_greedy_cost,task_greedy_success,comms_greedy_success
+196049,0.0,unified,infeasible,N/A (infeasible),,,,,,0,,,0.027,0.027
+196049,0.1,unified,infeasible,N/A (infeasible),,,,,,0,,,0.027,0.027
+196049,0.25,unified,infeasible,N/A (infeasible),,,,,,0,,,0.027,0.027
+196049,0.4,unified,infeasible,N/A (infeasible),,,,,,0,,,0.027,0.027
+196049,0.5,unified,infeasible,N/A (infeasible),,,,,,0,,,0.027,0.027
+584803,0.0,unified,certified,available,,0.38126,0.4322299999999999,0.2421359999999999,0.38126,10,0.4832000000000001,0.4832000000000001,0.4435200000000001,0.4435200000000001
+584803,0.1,unified,certified,available,,0.38126,0.4322299999999999,0.2421359999999999,0.38126,10,0.4832000000000001,0.4832000000000001,0.4435200000000001,0.4435200000000001
+584803,0.25,unified,certified,available,,0.410550589917769,0.4322299999999999,0.3,0.410550589917769,10,0.4832000000000001,0.4832000000000001,0.4435200000000001,0.4435200000000001
+584803,0.4,unified,infeasible,N/A (infeasible),,,,,,0,,,0.4435200000000001,0.4435200000000001
+584803,0.5,unified,infeasible,N/A (infeasible),,,,,,0,,,0.4435200000000001,0.4435200000000001
+818811,0.0,unified,infeasible,N/A (infeasible),,,,,,0,,,0.044928,0.044928
+818811,0.1,unified,infeasible,N/A (infeasible),,,,,,0,,,0.044928,0.044928
+818811,0.25,unified,infeasible,N/A (infeasible),,,,,,0,,,0.044928,0.044928
+818811,0.4,unified,infeasible,N/A (infeasible),,,,,,0,,,0.044928,0.044928
+818811,0.5,unified,infeasible,N/A (infeasible),,,,,,0,,,0.044928,0.044928

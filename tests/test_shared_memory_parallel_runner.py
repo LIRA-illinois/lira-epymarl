@@ -77,6 +77,23 @@ def test_reset_sends_distinct_worker_options_and_policy_contexts():
     ).all()
 
 
+def test_render_time_is_updated_only_for_active_recording_worker():
+    connections = (_FakeConnection("set"), _FakeConnection("set"))
+    runner = SharedMemoryParallelRunner.__new__(SharedMemoryParallelRunner)
+    runner.parent_conns = connections
+    runner._recording_folder = None
+    runner.t = 4
+
+    runner._update_render_time([0, 1])
+    assert [connection.messages for connection in connections] == [[], []]
+
+    runner._recording_folder = "replay"
+    runner._update_render_time([0, 1])
+
+    assert connections[0].messages == [("set_attr", ("t_render", 4))]
+    assert connections[1].messages == []
+
+
 def test_mixed_navigation_sampling_is_independent_per_worker(monkeypatch):
     import numpy as np
 
