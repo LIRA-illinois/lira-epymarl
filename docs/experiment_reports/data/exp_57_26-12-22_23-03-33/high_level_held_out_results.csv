@@ -1,0 +1,16 @@
+seed,pg,context_id,status,n_episodes,project_success_probability,empirical_cost
+236445,0.0,unified,certified,50,0.0499999999999962,0.0351027397260247
+236445,0.1,unified,certified,50,0.1499999999999995,0.1053082191780818
+236445,0.25,unified,certified,50,0.2999999999999975,0.3914962377001704
+236445,0.4,unified,infeasible,50,,
+236445,0.5,unified,infeasible,50,,
+332420,0.0,unified,certified,50,0.0499999999999997,0.1554347826086938
+332420,0.1,unified,infeasible,50,,
+332420,0.25,unified,infeasible,50,,
+332420,0.4,unified,infeasible,50,,
+332420,0.5,unified,infeasible,50,,
+503615,0.0,unified,certified,50,0.090576,0.04896
+503615,0.1,unified,certified,50,0.149999999999999,0.2263312303658094
+503615,0.25,unified,infeasible,50,,
+503615,0.4,unified,infeasible,50,,
+503615,0.5,unified,infeasible,50,,

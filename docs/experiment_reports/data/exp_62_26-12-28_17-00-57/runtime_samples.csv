@@ -1,0 +1,892 @@
+measurement,variant,repeat,elapsed_ms,notes
+training_loop,fused,1,19614.286295021884,t_env=5060; rollouts=44; learner_updates=172
+main_path,fused,1,25215.713314013556,main() path; core imports occurred before timer
+runner_rollout,fused,1,2687.751563033089,startup/JIT/warmup call; excluded from steady median
+runner_rollout,fused,2,6.482800934463739,startup/JIT/warmup call; excluded from steady median
+runner_rollout,fused,3,2152.02674199827,startup/JIT/warmup call; excluded from steady median
+runner_rollout,fused,4,2122.748312074691,startup/JIT/warmup call; excluded from steady median
+runner_rollout,fused,5,7.862336002290249,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,6,8.625222952105105,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,7,8.303595008328557,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,8,6.492089945822954,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,9,6.431469926610589,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,10,6.125082029029727,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,11,6.494799978099763,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,12,7.000648998655379,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,13,6.147921085357666,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,14,6.070421077311039,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,15,6.008241907693446,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,16,5.910121952183545,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,17,6.086281966418028,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,18,5.8403529692441225,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,19,5.880551994778216,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,20,6.506929988972843,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,21,5.912042106501758,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,22,5.958191002719104,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,23,6.247970974072814,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,24,5.833992036059499,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,25,5.826072068884969,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,26,6.061152089387178,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,27,6.421489990316331,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,28,5.834231968037784,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,29,6.322721019387245,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,30,6.0182210290804505,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,31,6.074761040508747,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,32,5.8280229568481445,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,33,6.321090972051024,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,34,10.23742905817926,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,35,9.011663030833006,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,36,6.599569926038384,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,37,5.987972021102905,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,38,5.874502006918192,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,39,6.005120929330587,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,40,7.81884603202343,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,41,7.510527037084103,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,42,6.321549997664988,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,43,6.125320913270116,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,fused,44,6.390681024640799,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,1,4654.224109952338,JIT compile variant; excluded from steady median
+learner_update,fused,2,3462.6261950470507,JIT compile variant; excluded from steady median
+learner_update,fused,3,19.74695990793407,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,4,19.99772898852825,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,5,22.6187709486112,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,6,20.180038991384208,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,7,20.122829009778798,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,8,20.71139693725854,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,9,23.71960796881467,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,10,20.314107998274267,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,11,19.966918975114822,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,12,20.154858008027077,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,13,20.57071798481047,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,14,18.967041978612542,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,15,19.173822016455233,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,16,18.96702207159251,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,17,21.840703091584146,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,18,21.390405017882586,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,19,20.41101804934442,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,20,20.597976981662214,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,21,19.81917000375688,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,22,15.263473032973707,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,23,15.79107204452157,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,24,15.377363073639572,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,25,15.591342933475971,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,26,15.222123940475285,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,27,15.383012942038476,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,28,15.540493070147932,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,29,15.021373983472586,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,30,15.275034005753696,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,31,15.034524025395513,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,32,15.063264057971537,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,33,15.043944003991783,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,34,15.244513982906938,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,35,15.005724970251322,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,36,15.086593921296299,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,37,15.925011015497148,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,38,15.703722951002419,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,39,16.529839951545,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,40,16.347070108167827,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,41,15.331872971728444,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,42,14.961584005504847,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,43,15.481762937270105,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,44,15.488182893022895,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,45,15.072733978740871,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,46,15.153573942370713,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,47,16.50700008030981,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,48,19.779160036705434,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,49,14.907604083418846,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,50,14.834105037152767,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,51,15.235622995533049,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,52,14.99332394450903,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,53,14.921183930709958,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,54,14.907883945852518,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,55,14.773014932870865,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,56,15.319422935135663,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,57,14.974453952163458,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,58,14.996393932960927,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,59,14.845984987914562,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,60,14.718035003170371,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,61,15.62924194149673,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,62,15.728971920907497,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,63,15.832392033189535,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,64,15.806372044607997,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,65,14.781464939005673,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,66,15.285174013115466,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,67,15.048633911646903,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,68,14.932965044863522,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,69,14.614726067520678,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,70,14.982444932684302,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,71,15.87356103118509,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,72,15.84894210100174,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,73,15.451053041033447,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,74,15.849452000111341,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,75,15.709721948951483,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,76,16.164931003004313,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,77,14.520106022246182,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,78,14.401506050489843,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,79,14.345825999043882,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,80,14.329075929708779,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,81,14.464025967754424,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,82,14.060177025385201,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,83,14.273356995545328,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,84,14.073878061026335,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,85,15.35790297202766,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,86,15.940662007778883,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,87,15.772521961480379,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,88,15.757741988636553,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,89,14.769545989111066,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,90,15.887822024524212,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,91,15.235424041748047,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,92,15.400413074530661,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,93,14.840775053016841,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,94,14.99551406595856,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,95,15.398743096739054,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,96,15.339314006268978,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,97,14.849134953692555,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,98,15.147823956795037,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,99,15.910282032564282,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,100,15.679661999456584,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,101,15.189383993856609,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,102,15.020823921076953,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,103,15.647951979190111,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,104,15.894990996457636,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,105,14.739474980160594,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,106,14.262557029724121,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,107,14.61422594729811,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,108,15.012933989055455,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,109,15.383793972432613,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,110,15.43712301645428,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,111,15.439482987858355,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,112,14.976465026848018,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,113,14.83836502302438,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,114,15.086813946254551,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,115,14.95093503035605,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,116,14.97003494296223,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,117,14.798874966800213,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,118,14.753394993022084,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,119,15.271184034645557,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,120,15.324432984925807,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,121,14.704305096529424,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,122,14.98651399742812,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,123,14.779535005800426,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,124,15.319233061745763,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,125,15.321113052777946,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,126,15.74738195631653,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,127,16.313901054672897,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,128,16.407479997724295,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,129,16.62028895225376,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,130,15.312252915464342,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,131,15.877981903031468,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,132,15.146054094657302,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,133,15.848831972107291,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,134,15.880582039244473,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,135,15.01324400305748,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,136,14.82287491671741,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,137,15.514431986957788,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,138,15.446163015440106,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,139,14.89267498254776,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,140,15.263583045452833,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,141,15.311773051507771,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,142,15.377903007902205,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,143,15.26600297074765,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,144,14.868814963847399,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,145,14.729924965649843,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,146,14.817645074799657,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,147,15.437213005498052,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,148,15.515142935328186,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,149,15.117183909751475,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,150,14.867014018818736,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,151,14.862854033708572,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,152,15.81206195987761,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,153,16.267630038782954,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,154,15.94261103309691,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,155,15.455203014425933,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,156,16.048531979322433,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,157,17.322948086075485,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,158,15.841052052564919,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,159,15.119904070161283,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,160,15.474393032491207,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,161,15.422702999785542,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,162,15.417873044498265,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,163,15.505913062952459,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,164,15.46101295389235,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,165,15.2998729608953,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,166,15.507942996919155,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,167,15.837861923500896,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,168,15.42209298349917,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,169,15.971622080542147,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,170,15.675961971282959,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,171,15.774850966408849,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,fused,172,15.850262017920613,post-startup call; learner timing includes device_put and block_until_ready
+replay_insert,fused,1,0.10726007167249918,CPU replay stage
+replay_insert,fused,2,0.08828006684780121,CPU replay stage
+replay_insert,fused,3,0.07301999721676111,CPU replay stage
+replay_insert,fused,4,0.08607993368059397,CPU replay stage
+replay_insert,fused,5,0.1214098883792758,CPU replay stage
+replay_insert,fused,6,0.1078989589586854,CPU replay stage
+replay_insert,fused,7,0.1302490709349513,CPU replay stage
+replay_insert,fused,8,0.08542998693883419,CPU replay stage
+replay_insert,fused,9,0.07084000390022993,CPU replay stage
+replay_insert,fused,10,0.07149996235966682,CPU replay stage
+replay_insert,fused,11,0.09060907177627087,CPU replay stage
+replay_insert,fused,12,0.09731901809573174,CPU replay stage
+replay_insert,fused,13,0.08846900891512632,CPU replay stage
+replay_insert,fused,14,0.07178995292633772,CPU replay stage
+replay_insert,fused,15,0.0713900662958622,CPU replay stage
+replay_insert,fused,16,0.09599002078175545,CPU replay stage
+replay_insert,fused,17,0.0844000605866313,CPU replay stage
+replay_insert,fused,18,0.06912997923791409,CPU replay stage
+replay_insert,fused,19,0.07879000622779131,CPU replay stage
+replay_insert,fused,20,0.08350994903594255,CPU replay stage
+replay_insert,fused,21,0.07372000254690647,CPU replay stage
+replay_insert,fused,22,0.07226003799587488,CPU replay stage
+replay_insert,fused,23,0.08292892016470432,CPU replay stage
+replay_insert,fused,24,0.06927002687007189,CPU replay stage
+replay_insert,fused,25,0.06864999886602163,CPU replay stage
+replay_insert,fused,26,0.08206896018236876,CPU replay stage
+replay_insert,fused,27,0.07659895345568657,CPU replay stage
+replay_insert,fused,28,0.0728090526536107,CPU replay stage
+replay_insert,fused,29,0.08302007336169481,CPU replay stage
+replay_insert,fused,30,0.06927002687007189,CPU replay stage
+replay_insert,fused,31,0.07377006113529205,CPU replay stage
+replay_insert,fused,32,0.0711000757291913,CPU replay stage
+replay_insert,fused,33,0.08883001282811165,CPU replay stage
+replay_insert,fused,34,0.23700902238488197,CPU replay stage
+replay_insert,fused,35,0.09973999112844467,CPU replay stage
+replay_insert,fused,36,0.08815003093332052,CPU replay stage
+replay_insert,fused,37,0.08963001891970634,CPU replay stage
+replay_insert,fused,38,0.06758002564311028,CPU replay stage
+replay_insert,fused,39,0.0819900305941701,CPU replay stage
+replay_insert,fused,40,0.10669906623661518,CPU replay stage
+replay_insert,fused,41,0.12284901458770037,CPU replay stage
+replay_insert,fused,42,0.08334999438375235,CPU replay stage
+replay_insert,fused,43,0.08410995360463858,CPU replay stage
+replay_insert,fused,44,0.08725991938263178,CPU replay stage
+replay_sample,fused,1,0.0700000673532486,CPU replay stage
+replay_sample,fused,2,0.1271889777854085,CPU replay stage
+replay_sample,fused,3,0.12216996401548386,CPU replay stage
+replay_sample,fused,4,0.11448003351688385,CPU replay stage
+replay_sample,fused,5,0.35005901008844376,CPU replay stage
+replay_sample,fused,6,0.544218928553164,CPU replay stage
+replay_sample,fused,7,0.4244380397722125,CPU replay stage
+replay_sample,fused,8,0.3985990770161152,CPU replay stage
+replay_sample,fused,9,0.3044790355488658,CPU replay stage
+replay_sample,fused,10,0.44520897790789604,CPU replay stage
+replay_sample,fused,11,0.40551903657615185,CPU replay stage
+replay_sample,fused,12,0.4121389938518405,CPU replay stage
+replay_sample,fused,13,0.3539889585226774,CPU replay stage
+replay_sample,fused,14,0.4336580168455839,CPU replay stage
+replay_sample,fused,15,0.5166080081835389,CPU replay stage
+replay_sample,fused,16,0.3939580637961626,CPU replay stage
+replay_sample,fused,17,0.41055900510400534,CPU replay stage
+replay_sample,fused,18,0.5581679288297892,CPU replay stage
+replay_sample,fused,19,0.5455480422824621,CPU replay stage
+replay_sample,fused,20,0.5306679522618651,CPU replay stage
+replay_sample,fused,21,0.4476490430533886,CPU replay stage
+replay_sample,fused,22,0.449127983301878,CPU replay stage
+replay_sample,fused,23,0.48782897647470236,CPU replay stage
+replay_sample,fused,24,0.44960901141166687,CPU replay stage
+replay_sample,fused,25,0.30424899887293577,CPU replay stage
+replay_sample,fused,26,0.4098879871889949,CPU replay stage
+replay_sample,fused,27,0.4305979236960411,CPU replay stage
+replay_sample,fused,28,0.41831901762634516,CPU replay stage
+replay_sample,fused,29,0.2503889845684171,CPU replay stage
+replay_sample,fused,30,0.38499897345900536,CPU replay stage
+replay_sample,fused,31,0.3964189672842622,CPU replay stage
+replay_sample,fused,32,0.41560898534953594,CPU replay stage
+replay_sample,fused,33,0.26562903076410294,CPU replay stage
+replay_sample,fused,34,0.38893893361091614,CPU replay stage
+replay_sample,fused,35,0.3927890211343765,CPU replay stage
+replay_sample,fused,36,0.39586902130395174,CPU replay stage
+replay_sample,fused,37,0.32170896884053946,CPU replay stage
+replay_sample,fused,38,0.5018989322707057,CPU replay stage
+replay_sample,fused,39,0.5315779708325863,CPU replay stage
+replay_sample,fused,40,0.5227479850873351,CPU replay stage
+replay_sample,fused,41,0.35109894815832376,CPU replay stage
+replay_sample,fused,42,0.3688989672809839,CPU replay stage
+replay_sample,fused,43,0.43438898865133524,CPU replay stage
+replay_sample,fused,44,0.5023580742999911,CPU replay stage
+replay_sample,fused,45,0.28237001970410347,CPU replay stage
+replay_sample,fused,46,0.42430905159562826,CPU replay stage
+replay_sample,fused,47,0.5483590066432953,CPU replay stage
+replay_sample,fused,48,0.6192480213940144,CPU replay stage
+replay_sample,fused,49,0.25219900999218225,CPU replay stage
+replay_sample,fused,50,0.41370897088199854,CPU replay stage
+replay_sample,fused,51,0.4033889854326844,CPU replay stage
+replay_sample,fused,52,0.4024190129712224,CPU replay stage
+replay_sample,fused,53,0.2540790010243654,CPU replay stage
+replay_sample,fused,54,0.43459900189191103,CPU replay stage
+replay_sample,fused,55,0.39478903636336327,CPU replay stage
+replay_sample,fused,56,0.4035379970446229,CPU replay stage
+replay_sample,fused,57,0.2862990368157625,CPU replay stage
+replay_sample,fused,58,0.4038990009576082,CPU replay stage
+replay_sample,fused,59,0.37827901542186737,CPU replay stage
+replay_sample,fused,60,0.3651489969342947,CPU replay stage
+replay_sample,fused,61,0.3034790279343724,CPU replay stage
+replay_sample,fused,62,0.4753390094265342,CPU replay stage
+replay_sample,fused,63,0.45076897367835045,CPU replay stage
+replay_sample,fused,64,0.46208896674215794,CPU replay stage
+replay_sample,fused,65,0.23501890245825052,CPU replay stage
+replay_sample,fused,66,0.4425289807841182,CPU replay stage
+replay_sample,fused,67,0.3864180762320757,CPU replay stage
+replay_sample,fused,68,0.39646902587264776,CPU replay stage
+replay_sample,fused,69,0.23357989266514778,CPU replay stage
+replay_sample,fused,70,0.37204904947429895,CPU replay stage
+replay_sample,fused,71,0.44515798799693584,CPU replay stage
+replay_sample,fused,72,0.44791901018470526,CPU replay stage
+replay_sample,fused,73,0.28589903376996517,CPU replay stage
+replay_sample,fused,74,0.5803979001939297,CPU replay stage
+replay_sample,fused,75,0.4575290950015187,CPU replay stage
+replay_sample,fused,76,0.44903892558068037,CPU replay stage
+replay_sample,fused,77,0.24372909683734179,CPU replay stage
+replay_sample,fused,78,0.3250690642744303,CPU replay stage
+replay_sample,fused,79,0.32944907434284687,CPU replay stage
+replay_sample,fused,80,0.3250790759921074,CPU replay stage
+replay_sample,fused,81,0.23714907001703978,CPU replay stage
+replay_sample,fused,82,0.3391790669411421,CPU replay stage
+replay_sample,fused,83,0.29871007427573204,CPU replay stage
+replay_sample,fused,84,0.2954890951514244,CPU replay stage
+replay_sample,fused,85,0.30474900268018246,CPU replay stage
+replay_sample,fused,86,0.4813390551134944,CPU replay stage
+replay_sample,fused,87,0.4612579941749573,CPU replay stage
+replay_sample,fused,88,0.48295792657881975,CPU replay stage
+replay_sample,fused,89,0.24822901468724012,CPU replay stage
+replay_sample,fused,90,0.5555989919230342,CPU replay stage
+replay_sample,fused,91,0.42962899897247553,CPU replay stage
+replay_sample,fused,92,0.4646880552172661,CPU replay stage
+replay_sample,fused,93,0.25790894869714975,CPU replay stage
+replay_sample,fused,94,0.36604900378733873,CPU replay stage
+replay_sample,fused,95,0.5010690074414015,CPU replay stage
+replay_sample,fused,96,0.4180589457973838,CPU replay stage
+replay_sample,fused,97,0.25502999778836966,CPU replay stage
+replay_sample,fused,98,0.4254990490153432,CPU replay stage
+replay_sample,fused,99,0.5059180548414588,CPU replay stage
+replay_sample,fused,100,0.478878035210073,CPU replay stage
+replay_sample,fused,101,0.28997997287660837,CPU replay stage
+replay_sample,fused,102,0.41495892219245434,CPU replay stage
+replay_sample,fused,103,0.4187789745628834,CPU replay stage
+replay_sample,fused,104,0.5425179842859507,CPU replay stage
+replay_sample,fused,105,0.23981998674571514,CPU replay stage
+replay_sample,fused,106,0.32666896004229784,CPU replay stage
+replay_sample,fused,107,0.35444903187453747,CPU replay stage
+replay_sample,fused,108,0.4040980711579323,CPU replay stage
+replay_sample,fused,109,0.3098089946433902,CPU replay stage
+replay_sample,fused,110,0.4190979525446892,CPU replay stage
+replay_sample,fused,111,0.4602489061653614,CPU replay stage
+replay_sample,fused,112,0.3920190501958132,CPU replay stage
+replay_sample,fused,113,0.2336789621040225,CPU replay stage
+replay_sample,fused,114,0.4104679683223367,CPU replay stage
+replay_sample,fused,115,0.38095901254564524,CPU replay stage
+replay_sample,fused,116,0.4052090225741267,CPU replay stage
+replay_sample,fused,117,0.23724895436316729,CPU replay stage
+replay_sample,fused,118,0.37454895209521055,CPU replay stage
+replay_sample,fused,119,0.43177895713597536,CPU replay stage
+replay_sample,fused,120,0.4289880162104964,CPU replay stage
+replay_sample,fused,121,0.2303889486938715,CPU replay stage
+replay_sample,fused,122,0.386919011361897,CPU replay stage
+replay_sample,fused,123,0.4024890949949622,CPU replay stage
+replay_sample,fused,124,0.4254289669916034,CPU replay stage
+replay_sample,fused,125,0.27696904726326466,CPU replay stage
+replay_sample,fused,126,0.4116289783269167,CPU replay stage
+replay_sample,fused,127,0.5125589668750763,CPU replay stage
+replay_sample,fused,128,0.5281489575281739,CPU replay stage
+replay_sample,fused,129,0.5196980200707912,CPU replay stage
+replay_sample,fused,130,0.48007897567003965,CPU replay stage
+replay_sample,fused,131,0.5225989734753966,CPU replay stage
+replay_sample,fused,132,0.47362898476421833,CPU replay stage
+replay_sample,fused,133,0.39020890835672617,CPU replay stage
+replay_sample,fused,134,0.44629897456616163,CPU replay stage
+replay_sample,fused,135,0.5003379192203283,CPU replay stage
+replay_sample,fused,136,0.3693189937621355,CPU replay stage
+replay_sample,fused,137,0.3186889225617051,CPU replay stage
+replay_sample,fused,138,0.4420490004122257,CPU replay stage
+replay_sample,fused,139,0.4360680468380451,CPU replay stage
+replay_sample,fused,140,0.41092897299677134,CPU replay stage
+replay_sample,fused,141,0.268399016931653,CPU replay stage
+replay_sample,fused,142,0.43409899808466434,CPU replay stage
+replay_sample,fused,143,0.45016908552497625,CPU replay stage
+replay_sample,fused,144,0.38884906098246574,CPU replay stage
+replay_sample,fused,145,0.2482089912518859,CPU replay stage
+replay_sample,fused,146,0.36971899680793285,CPU replay stage
+replay_sample,fused,147,0.506217940710485,CPU replay stage
+replay_sample,fused,148,0.43250899761915207,CPU replay stage
+replay_sample,fused,149,0.27944904286414385,CPU replay stage
+replay_sample,fused,150,0.41949900332838297,CPU replay stage
+replay_sample,fused,151,0.41459896601736546,CPU replay stage
+replay_sample,fused,152,0.38887897972017527,CPU replay stage
+replay_sample,fused,153,0.3682089736685157,CPU replay stage
+replay_sample,fused,154,0.5233179545029998,CPU replay stage
+replay_sample,fused,155,0.4573189653456211,CPU replay stage
+replay_sample,fused,156,0.4777690628543496,CPU replay stage
+replay_sample,fused,157,0.47716894187033176,CPU replay stage
+replay_sample,fused,158,0.585068017244339,CPU replay stage
+replay_sample,fused,159,0.5320979980751872,CPU replay stage
+replay_sample,fused,160,0.41376904118806124,CPU replay stage
+replay_sample,fused,161,0.28173893224447966,CPU replay stage
+replay_sample,fused,162,0.43003796599805355,CPU replay stage
+replay_sample,fused,163,0.4262679722160101,CPU replay stage
+replay_sample,fused,164,0.43556804303079844,CPU replay stage
+replay_sample,fused,165,0.2808989956974983,CPU replay stage
+replay_sample,fused,166,0.44161907862871885,CPU replay stage
+replay_sample,fused,167,0.42892899364233017,CPU replay stage
+replay_sample,fused,168,0.454248976893723,CPU replay stage
+replay_sample,fused,169,0.3170589916408062,CPU replay stage
+replay_sample,fused,170,0.42240892071276903,CPU replay stage
+replay_sample,fused,171,0.43497898150235415,CPU replay stage
+replay_sample,fused,172,0.5317489849403501,CPU replay stage
+training_loop,stepwise,1,24455.82915598061,t_env=5059; rollouts=44; learner_updates=172
+main_path,stepwise,1,29959.692439995706,main() path; core imports occurred before timer
+runner_rollout,stepwise,1,2430.7711150031537,startup/JIT/warmup call; excluded from steady median
+runner_rollout,stepwise,2,469.1973029403016,startup/JIT/warmup call; excluded from steady median
+runner_rollout,stepwise,3,1513.600745005533,startup/JIT/warmup call; excluded from steady median
+runner_rollout,stepwise,4,177.71294992417097,startup/JIT/warmup call; excluded from steady median
+runner_rollout,stepwise,5,163.17577403970063,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,6,179.04801503755152,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,7,162.3295770259574,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,8,233.95808797795326,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,9,162.45792608242482,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,10,184.24925999715924,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,11,212.7994119655341,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,12,214.1674580052495,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,13,162.36405598465353,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,14,169.44333398714662,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,15,173.35214302875102,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,16,168.899085954763,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,17,175.65569595899433,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,18,160.60208098497242,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,19,164.51377898920327,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,20,187.4480900587514,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,21,167.34071995597333,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,22,171.14620900247246,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,23,170.10570201091468,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,24,222.44191297795624,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,25,210.39266895968467,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,26,202.2521150065586,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,27,190.20114105660468,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,28,177.85786907188594,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,29,159.1096860356629,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,30,168.95285598002374,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,31,174.39181997906417,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,32,152.70849608350545,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,33,168.42043795622885,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,34,168.4932269854471,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,35,183.60892101190984,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,36,184.41820808220655,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,37,185.61463500373065,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,38,161.86866804491729,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,39,178.9656550390646,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,40,166.22322401963174,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,41,170.4271410126239,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,42,172.18033608514816,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,43,193.6103410553187,post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,stepwise,44,167.6562799839303,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,1,4620.808431063779,JIT compile variant; excluded from steady median
+learner_update,stepwise,2,3191.866848967038,JIT compile variant; excluded from steady median
+learner_update,stepwise,3,20.433238008990884,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,4,19.73098993767053,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,5,21.7883629957214,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,6,20.155147998593748,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,7,20.380258094519377,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,8,20.790625945664942,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,9,19.757909001782537,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,10,19.775678985752165,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,11,19.765329896472394,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,12,19.762340001761913,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,13,19.406070932745934,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,14,19.726669997908175,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,15,19.950289046391845,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,16,19.643209991045296,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,17,19.516360014677048,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,18,19.76437005214393,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,19,19.84368998091668,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,20,19.709500018507242,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,21,19.702999969013035,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,22,19.803019938990474,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,23,19.96961992699653,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,24,20.001829019747674,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,25,19.63150000665337,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,26,19.822129979729652,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,27,20.105418050661683,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,28,19.136582035571337,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,29,19.47559101972729,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,30,19.841589964926243,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,31,19.86659993417561,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,32,19.859910011291504,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,33,19.334491109475493,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,34,20.190248964354396,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,35,19.751159939914942,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,36,20.59851703234017,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,37,19.580351072363555,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,38,19.925208995118737,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,39,20.901837036944926,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,40,21.947922999970615,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,41,19.453439977951348,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,42,19.843618967570364,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,43,19.895248929969966,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,44,19.76065000053495,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,45,19.660010002553463,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,46,19.97921895235777,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,47,19.980289041996002,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,48,20.039148977957666,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,49,19.31069092825055,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,50,19.806789932772517,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,51,20.05797892343253,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,52,20.033099106512964,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,53,19.92076903115958,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,54,20.806067041121423,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,55,20.731016993522644,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,56,20.179199054837227,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,57,19.418840995058417,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,58,20.089519093744457,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,59,20.151949021965265,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,60,20.04402899183333,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,61,19.607460009865463,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,62,20.398688036948442,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,63,20.231657894328237,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,64,20.844816928729415,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,65,19.596551079303026,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,66,19.848859985359013,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,67,19.867619965225458,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,68,20.469037001021206,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,69,19.48626001831144,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,70,19.918928970582783,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,71,20.73102700524032,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,72,20.59314795769751,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,73,19.49401095043868,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,74,19.787890021689236,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,75,19.966519088484347,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,76,19.91296897176653,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,77,19.642930012196302,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,78,20.628337049856782,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,79,20.82220697775483,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,80,20.611426909454167,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,81,19.691459950990975,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,82,19.884168985299766,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,83,19.92751902434975,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,84,19.89954011514783,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,85,19.666749984025955,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,86,21.648664958775043,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,87,20.31543804332614,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,88,20.31490800436586,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,89,19.75223992485553,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,90,20.153888035565615,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,91,20.32237802632153,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,92,19.693450070917606,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,93,20.169147988781333,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,94,20.29052807483822,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,95,22.187281982041895,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,96,20.252088084816933,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,97,19.954499090090394,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,98,20.291678025387228,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,99,20.26216802187264,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,100,20.837887073867023,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,101,19.906960078515112,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,102,19.935789983719587,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,103,20.16441896557808,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,104,20.12014901265502,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,105,19.756839028559625,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,106,20.81852697301656,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,107,20.1112279901281,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,108,19.364121020771563,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,109,20.057508954778314,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,110,20.294907968491316,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,111,19.802359980531037,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,112,19.728960003703833,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,113,19.603049964644015,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,114,19.954198971390724,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,115,19.927539047785103,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,116,19.771780003793538,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,117,21.484013996087015,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,118,20.166128990240395,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,119,19.794319989159703,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,120,19.68768099322915,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,121,19.45212099235505,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,122,19.693129928782582,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,123,19.635351025499403,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,124,19.918959005735815,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,125,20.266458042897284,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,126,20.67580702714622,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,127,20.094049046747386,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,128,20.33397799823433,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,129,19.831959973089397,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,130,19.816529005765915,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,131,19.864479079842567,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,132,19.764858996495605,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,133,20.14638902619481,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,134,20.8539969753474,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,135,20.13880806043744,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,136,19.8920089751482,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,137,19.92108894046396,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,138,19.958890043199062,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,139,19.60156997665763,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,140,20.248368033207953,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,141,20.093518891371787,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,142,20.603056997060776,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,143,20.254108007065952,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,144,19.939309917390347,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,145,20.095139043405652,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,146,19.78662994224578,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,147,19.825619994662702,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,148,19.803290022537112,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,149,19.912560004740953,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,150,21.10274590086192,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,151,20.473537966609,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,152,21.257954998873174,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,153,19.5693300338462,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,154,19.47784097865224,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,155,19.62144998833537,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,156,19.81218997389078,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,157,20.639667054638267,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,158,20.410188008099794,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,159,20.451246993616223,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,160,20.758857019245625,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,161,20.323068951256573,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,162,19.66923999134451,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,163,19.809289020486176,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,164,19.70576005987823,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,165,20.327307982370257,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,166,20.12519899290055,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,167,20.321937976405025,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,168,20.341148017905653,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,169,19.487650017254055,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,170,19.695639959536493,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,171,19.800609908998013,post-startup call; learner timing includes device_put and block_until_ready
+learner_update,stepwise,172,19.878560095094144,post-startup call; learner timing includes device_put and block_until_ready
+replay_insert,stepwise,1,0.118380063213408,CPU replay stage
+replay_insert,stepwise,2,0.0907600624486804,CPU replay stage
+replay_insert,stepwise,3,0.07657008245587349,CPU replay stage
+replay_insert,stepwise,4,0.0867500202730298,CPU replay stage
+replay_insert,stepwise,5,0.07288996130228043,CPU replay stage
+replay_insert,stepwise,6,0.07107993587851524,CPU replay stage
+replay_insert,stepwise,7,0.0730899628251791,CPU replay stage
+replay_insert,stepwise,8,0.07742992602288723,CPU replay stage
+replay_insert,stepwise,9,0.07045897655189037,CPU replay stage
+replay_insert,stepwise,10,0.07438997272402048,CPU replay stage
+replay_insert,stepwise,11,0.11045997962355614,CPU replay stage
+replay_insert,stepwise,12,0.07111998274922371,CPU replay stage
+replay_insert,stepwise,13,0.07222895510494709,CPU replay stage
+replay_insert,stepwise,14,0.06756000220775604,CPU replay stage
+replay_insert,stepwise,15,0.08459901437163353,CPU replay stage
+replay_insert,stepwise,16,0.07334002293646336,CPU replay stage
+replay_insert,stepwise,17,0.07003999780863523,CPU replay stage
+replay_insert,stepwise,18,0.07563992403447628,CPU replay stage
+replay_insert,stepwise,19,0.07466995157301426,CPU replay stage
+replay_insert,stepwise,20,0.07472001016139984,CPU replay stage
+replay_insert,stepwise,21,0.0718400115147233,CPU replay stage
+replay_insert,stepwise,22,0.07497996557503939,CPU replay stage
+replay_insert,stepwise,23,0.07116002961993217,CPU replay stage
+replay_insert,stepwise,24,0.0764590222388506,CPU replay stage
+replay_insert,stepwise,25,0.08153996895998716,CPU replay stage
+replay_insert,stepwise,26,0.08517003152519464,CPU replay stage
+replay_insert,stepwise,27,0.07548904977738857,CPU replay stage
+replay_insert,stepwise,28,0.07436005398631096,CPU replay stage
+replay_insert,stepwise,29,0.08081900887191296,CPU replay stage
+replay_insert,stepwise,30,0.07011007983237505,CPU replay stage
+replay_insert,stepwise,31,0.0811100471764803,CPU replay stage
+replay_insert,stepwise,32,0.07250998169183731,CPU replay stage
+replay_insert,stepwise,33,0.08984003216028214,CPU replay stage
+replay_insert,stepwise,34,0.0865900656208396,CPU replay stage
+replay_insert,stepwise,35,0.07970002479851246,CPU replay stage
+replay_insert,stepwise,36,0.07722002919763327,CPU replay stage
+replay_insert,stepwise,37,0.09393901564180851,CPU replay stage
+replay_insert,stepwise,38,0.08661998435854912,CPU replay stage
+replay_insert,stepwise,39,0.0768100144341588,CPU replay stage
+replay_insert,stepwise,40,0.0790799967944622,CPU replay stage
+replay_insert,stepwise,41,0.07656996604055166,CPU replay stage
+replay_insert,stepwise,42,0.10080006904900074,CPU replay stage
+replay_insert,stepwise,43,0.0779799884185195,CPU replay stage
+replay_insert,stepwise,44,0.08223997429013252,CPU replay stage
+replay_sample,stepwise,1,0.06863998714834452,CPU replay stage
+replay_sample,stepwise,2,0.11262006592005491,CPU replay stage
+replay_sample,stepwise,3,0.1438100589439273,CPU replay stage
+replay_sample,stepwise,4,0.11818995699286461,CPU replay stage
+replay_sample,stepwise,5,0.30969909857958555,CPU replay stage
+replay_sample,stepwise,6,0.4119189688935876,CPU replay stage
+replay_sample,stepwise,7,0.42292894795536995,CPU replay stage
+replay_sample,stepwise,8,0.4587180446833372,CPU replay stage
+replay_sample,stepwise,9,0.2753289882093668,CPU replay stage
+replay_sample,stepwise,10,0.4154290072619915,CPU replay stage
+replay_sample,stepwise,11,0.38550898898392916,CPU replay stage
+replay_sample,stepwise,12,0.3641289658844471,CPU replay stage
+replay_sample,stepwise,13,0.23271993268281221,CPU replay stage
+replay_sample,stepwise,14,0.33749896101653576,CPU replay stage
+replay_sample,stepwise,15,0.35892799496650696,CPU replay stage
+replay_sample,stepwise,16,0.38600899279117584,CPU replay stage
+replay_sample,stepwise,17,0.22419902961701155,CPU replay stage
+replay_sample,stepwise,18,0.4038389306515455,CPU replay stage
+replay_sample,stepwise,19,0.3865089965984225,CPU replay stage
+replay_sample,stepwise,20,0.3586079692468047,CPU replay stage
+replay_sample,stepwise,21,0.24984893389046192,CPU replay stage
+replay_sample,stepwise,22,0.36072905641049147,CPU replay stage
+replay_sample,stepwise,23,0.39544899482280016,CPU replay stage
+replay_sample,stepwise,24,0.3916081041097641,CPU replay stage
+replay_sample,stepwise,25,0.2446389989927411,CPU replay stage
+replay_sample,stepwise,26,0.39887905586510897,CPU replay stage
+replay_sample,stepwise,27,0.36508904304355383,CPU replay stage
+replay_sample,stepwise,28,0.36709895357489586,CPU replay stage
+replay_sample,stepwise,29,0.24140009190887213,CPU replay stage
+replay_sample,stepwise,30,0.4120690282434225,CPU replay stage
+replay_sample,stepwise,31,0.38124900311231613,CPU replay stage
+replay_sample,stepwise,32,0.38448895793408155,CPU replay stage
+replay_sample,stepwise,33,0.24413899518549442,CPU replay stage
+replay_sample,stepwise,34,0.361128943040967,CPU replay stage
+replay_sample,stepwise,35,0.36590895615518093,CPU replay stage
+replay_sample,stepwise,36,0.4224389558658004,CPU replay stage
+replay_sample,stepwise,37,0.30941900331526995,CPU replay stage
+replay_sample,stepwise,38,0.4479079507291317,CPU replay stage
+replay_sample,stepwise,39,0.4842890193685889,CPU replay stage
+replay_sample,stepwise,40,0.4881080240011215,CPU replay stage
+replay_sample,stepwise,41,0.22981897927820683,CPU replay stage
+replay_sample,stepwise,42,0.420099007897079,CPU replay stage
+replay_sample,stepwise,43,0.38680899888277054,CPU replay stage
+replay_sample,stepwise,44,0.407238956540823,CPU replay stage
+replay_sample,stepwise,45,0.2625900087878108,CPU replay stage
+replay_sample,stepwise,46,0.4258690169081092,CPU replay stage
+replay_sample,stepwise,47,0.4159389063715935,CPU replay stage
+replay_sample,stepwise,48,0.3999490290880203,CPU replay stage
+replay_sample,stepwise,49,0.2269489923492074,CPU replay stage
+replay_sample,stepwise,50,0.3924691118299961,CPU replay stage
+replay_sample,stepwise,51,0.413818983361125,CPU replay stage
+replay_sample,stepwise,52,0.40092901326715946,CPU replay stage
+replay_sample,stepwise,53,0.2697500167414546,CPU replay stage
+replay_sample,stepwise,54,0.47516904305666685,CPU replay stage
+replay_sample,stepwise,55,0.45987905468791723,CPU replay stage
+replay_sample,stepwise,56,0.41478907223790884,CPU replay stage
+replay_sample,stepwise,57,0.22851896937936544,CPU replay stage
+replay_sample,stepwise,58,0.3918389556929469,CPU replay stage
+replay_sample,stepwise,59,0.42502908036112785,CPU replay stage
+replay_sample,stepwise,60,0.4176580114290118,CPU replay stage
+replay_sample,stepwise,61,0.24036993272602558,CPU replay stage
+replay_sample,stepwise,62,0.45458890963345766,CPU replay stage
+replay_sample,stepwise,63,0.4456089809536934,CPU replay stage
+replay_sample,stepwise,64,0.45044906437397003,CPU replay stage
+replay_sample,stepwise,65,0.2520789857953787,CPU replay stage
+replay_sample,stepwise,66,0.3741589607670903,CPU replay stage
+replay_sample,stepwise,67,0.3762589767575264,CPU replay stage
+replay_sample,stepwise,68,0.4362780600786209,CPU replay stage
+replay_sample,stepwise,69,0.24336902424693108,CPU replay stage
+replay_sample,stepwise,70,0.3670490114018321,CPU replay stage
+replay_sample,stepwise,71,0.46347896568477154,CPU replay stage
+replay_sample,stepwise,72,0.5585480248555541,CPU replay stage
+replay_sample,stepwise,73,0.23946899455040693,CPU replay stage
+replay_sample,stepwise,74,0.37205906119197607,CPU replay stage
+replay_sample,stepwise,75,0.38916897028684616,CPU replay stage
+replay_sample,stepwise,76,0.4254890372976661,CPU replay stage
+replay_sample,stepwise,77,0.24754891637712717,CPU replay stage
+replay_sample,stepwise,78,0.4605579888448119,CPU replay stage
+replay_sample,stepwise,79,0.4751989617943764,CPU replay stage
+replay_sample,stepwise,80,0.4875180311501026,CPU replay stage
+replay_sample,stepwise,81,0.2614399418234825,CPU replay stage
+replay_sample,stepwise,82,0.3799889236688614,CPU replay stage
+replay_sample,stepwise,83,0.3975790459662676,CPU replay stage
+replay_sample,stepwise,84,0.38752902764827013,CPU replay stage
+replay_sample,stepwise,85,0.2395790070295334,CPU replay stage
+replay_sample,stepwise,86,0.5812080344185233,CPU replay stage
+replay_sample,stepwise,87,0.40883803740143776,CPU replay stage
+replay_sample,stepwise,88,0.5717880558222532,CPU replay stage
+replay_sample,stepwise,89,0.24919991847127676,CPU replay stage
+replay_sample,stepwise,90,0.40033902041614056,CPU replay stage
+replay_sample,stepwise,91,0.4338490543887019,CPU replay stage
+replay_sample,stepwise,92,0.3758890088647604,CPU replay stage
+replay_sample,stepwise,93,0.27308904100209475,CPU replay stage
+replay_sample,stepwise,94,0.5180790321901441,CPU replay stage
+replay_sample,stepwise,95,0.5620479350909591,CPU replay stage
+replay_sample,stepwise,96,0.4168690647929907,CPU replay stage
+replay_sample,stepwise,97,0.27675903402268887,CPU replay stage
+replay_sample,stepwise,98,0.45176909770816565,CPU replay stage
+replay_sample,stepwise,99,0.42391906026750803,CPU replay stage
+replay_sample,stepwise,100,0.511227990500629,CPU replay stage
+replay_sample,stepwise,101,0.25766005273908377,CPU replay stage
+replay_sample,stepwise,102,0.37228898145258427,CPU replay stage
+replay_sample,stepwise,103,0.48378901556134224,CPU replay stage
+replay_sample,stepwise,104,0.39929908234626055,CPU replay stage
+replay_sample,stepwise,105,0.2445689169690013,CPU replay stage
+replay_sample,stepwise,106,0.49733894411474466,CPU replay stage
+replay_sample,stepwise,107,0.5075279623270035,CPU replay stage
+replay_sample,stepwise,108,0.3405290190130472,CPU replay stage
+replay_sample,stepwise,109,0.2968000480905175,CPU replay stage
+replay_sample,stepwise,110,0.4211289342492819,CPU replay stage
+replay_sample,stepwise,111,0.42041903361678123,CPU replay stage
+replay_sample,stepwise,112,0.39910897612571716,CPU replay stage
+replay_sample,stepwise,113,0.2295089652761817,CPU replay stage
+replay_sample,stepwise,114,0.417108996771276,CPU replay stage
+replay_sample,stepwise,115,0.41991902980953455,CPU replay stage
+replay_sample,stepwise,116,0.3617990296334028,CPU replay stage
+replay_sample,stepwise,117,0.2609289949759841,CPU replay stage
+replay_sample,stepwise,118,0.4645190201699734,CPU replay stage
+replay_sample,stepwise,119,0.406499020755291,CPU replay stage
+replay_sample,stepwise,120,0.38470898289233446,CPU replay stage
+replay_sample,stepwise,121,0.24032907094806433,CPU replay stage
+replay_sample,stepwise,122,0.40304800495505333,CPU replay stage
+replay_sample,stepwise,123,0.38961891550570726,CPU replay stage
+replay_sample,stepwise,124,0.40743802674114704,CPU replay stage
+replay_sample,stepwise,125,0.29436894692480564,CPU replay stage
+replay_sample,stepwise,126,0.5232080584391952,CPU replay stage
+replay_sample,stepwise,127,0.41712902020663023,CPU replay stage
+replay_sample,stepwise,128,0.4208489554002881,CPU replay stage
+replay_sample,stepwise,129,0.29048894066363573,CPU replay stage
+replay_sample,stepwise,130,0.3734090132638812,CPU replay stage
+replay_sample,stepwise,131,0.3874489339068532,CPU replay stage
+replay_sample,stepwise,132,0.39170903619378805,CPU replay stage
+replay_sample,stepwise,133,0.2771789440885186,CPU replay stage
+replay_sample,stepwise,134,0.47379895113408566,CPU replay stage
+replay_sample,stepwise,135,0.4890579730272293,CPU replay stage
+replay_sample,stepwise,136,0.390878994949162,CPU replay stage
+replay_sample,stepwise,137,0.25650893803685904,CPU replay stage
+replay_sample,stepwise,138,0.44476904440671206,CPU replay stage
+replay_sample,stepwise,139,0.3797980025410652,CPU replay stage
+replay_sample,stepwise,140,0.4012590507045388,CPU replay stage
+replay_sample,stepwise,141,0.31497899908572435,CPU replay stage
+replay_sample,stepwise,142,0.47987804282456636,CPU replay stage
+replay_sample,stepwise,143,0.3840989666059613,CPU replay stage
+replay_sample,stepwise,144,0.39651908446103334,CPU replay stage
+replay_sample,stepwise,145,0.297249061986804,CPU replay stage
+replay_sample,stepwise,146,0.4004290094599128,CPU replay stage
+replay_sample,stepwise,147,0.4084790125489235,CPU replay stage
+replay_sample,stepwise,148,0.39800896774977446,CPU replay stage
+replay_sample,stepwise,149,0.26229897048324347,CPU replay stage
+replay_sample,stepwise,150,0.5217279540374875,CPU replay stage
+replay_sample,stepwise,151,0.5014690104871988,CPU replay stage
+replay_sample,stepwise,152,0.48739800695329905,CPU replay stage
+replay_sample,stepwise,153,0.2490989863872528,CPU replay stage
+replay_sample,stepwise,154,0.3324890276417136,CPU replay stage
+replay_sample,stepwise,155,0.43309794273227453,CPU replay stage
+replay_sample,stepwise,156,0.46429899521172047,CPU replay stage
+replay_sample,stepwise,157,0.28135895263403654,CPU replay stage
+replay_sample,stepwise,158,0.5224380875006318,CPU replay stage
+replay_sample,stepwise,159,0.43931789696216583,CPU replay stage
+replay_sample,stepwise,160,0.4381689941510558,CPU replay stage
+replay_sample,stepwise,161,0.3213590243831277,CPU replay stage
+replay_sample,stepwise,162,0.37023797631263733,CPU replay stage
+replay_sample,stepwise,163,0.3673490136861801,CPU replay stage
+replay_sample,stepwise,164,0.4211990162730217,CPU replay stage
+replay_sample,stepwise,165,0.2700889017432928,CPU replay stage
+replay_sample,stepwise,166,0.4172680201008916,CPU replay stage
+replay_sample,stepwise,167,0.4290479701012373,CPU replay stage
+replay_sample,stepwise,168,0.4949179710820317,CPU replay stage
+replay_sample,stepwise,169,0.2419990487396717,CPU replay stage
+replay_sample,stepwise,170,0.36546902265399694,CPU replay stage
+replay_sample,stepwise,171,0.3649189602583647,CPU replay stage
+replay_sample,stepwise,172,0.40867901407182217,CPU replay stage
+xla_compile,fused:jit_rollout,1,1860.0,XLA compilation time from JAX debug log
+xla_compile,fused:jit_update,1,3420.0,XLA compilation time from JAX debug log
+xla_compile,fused:jit_update,2,3040.0,XLA compilation time from JAX debug log
+xla_compile,fused:jit_rollout,2,1890.0,XLA compilation time from JAX debug log
+xla_compile,fused:jit_rollout,3,1870.0,XLA compilation time from JAX debug log
+xla_compile,stepwise:jit_update,1,3420.0,XLA compilation time from JAX debug log
+xla_compile,stepwise:jit_update,2,2810.0,XLA compilation time from JAX debug log
+learner_profile_run_update,warm_trace_run,1,4644.981,t_max=500 profiling run; t_env=224; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,2,3230.48,t_max=500 profiling run; t_env=224; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,3,19.9,t_max=500 profiling run; t_env=224; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,4,19.946,t_max=500 profiling run; t_env=224; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,5,23.094,t_max=500 profiling run; t_env=344; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,6,47.242,t_max=500 profiling run; t_env=344; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,7,20.366,t_max=500 profiling run; t_env=344; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,8,20.308,t_max=500 profiling run; t_env=344; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,9,22.615,t_max=500 profiling run; t_env=464; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,10,20.196,t_max=500 profiling run; t_env=464; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,11,20.395,t_max=500 profiling run; t_env=464; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,12,20.774,t_max=500 profiling run; t_env=464; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,13,19.806,t_max=500 profiling run; t_env=584; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,14,19.74,t_max=500 profiling run; t_env=584; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,15,19.712,t_max=500 profiling run; t_env=584; call 6 captured with profiler
+learner_profile_run_update,warm_trace_run,16,19.801,t_max=500 profiling run; t_env=584; call 6 captured with profiler

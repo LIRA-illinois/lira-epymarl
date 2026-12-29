@@ -1,0 +1,7 @@
+kernel_family,kernel_count,aggregate_kernel_ms,share_percent,notes
+fusion,4133,6.749930000000079,40.74830848998954,Single warmed jit_update trace; kernel times aggregate across streams
+gemm,1220,6.725782000000006,40.602530659194365,Single warmed jit_update trace; kernel times aggregate across streams
+reduction,706,2.516896000000001,15.19412121980814,Single warmed jit_update trace; kernel times aggregate across streams
+other,315,0.45533699999999927,2.748800734660377,Single warmed jit_update trace; kernel times aggregate across streams
+memcpy,83,0.11698799999999997,0.7062388963480865,Single warmed jit_update trace; kernel times aggregate across streams
+ALL_KERNELS,6457,16.564933,100.0,GPU stream span=44.230 ms; aggregate durations may overlap

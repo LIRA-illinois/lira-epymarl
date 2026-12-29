@@ -12,8 +12,9 @@ runner that does not preserve shell state, use the interpreter and tools from
 
 ## Experiment outcome analysis
 
-- Name reports `<experiment_run_id>_summary.md`, for example
-  `exp_56_26-12-11_13-11-08_summary.md`.
+- Call these documents experiment analysis reports and name them
+  `<experiment_run_id>_analysis_report.md`, for example
+  `exp_56_26-12-11_13-11-08_analysis_report.md`.
 - State the scope and evaluation coverage near the top, then give broad
   takeaways immediately afterward. Follow with detailed results and caveats.
 - Support each substantive inference with sufficient plots. Show relevant

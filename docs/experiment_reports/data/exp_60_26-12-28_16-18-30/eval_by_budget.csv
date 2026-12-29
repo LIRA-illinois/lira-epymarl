@@ -1,0 +1,10 @@
+variant,seed,last_eval_t_env,msg_budget_per_agent,n_episodes,task_completed_count,task_completed_rate,test_return_mean
+numpy_torch,425602,4320,0,8,0,0.0,0.0
+numpy_torch,425602,4320,1,8,0,0.0,0.0
+numpy_torch,425602,4320,2,8,0,0.0,0.0
+torch_jax_env,425602,4184,0,8,0,0.0,0.0
+torch_jax_env,425602,4184,1,8,0,0.0,0.0
+torch_jax_env,425602,4184,2,8,0,0.0,0.0
+full_jax,425602,4232,0,8,0,0.0,0.0
+full_jax,425602,4232,1,8,0,0.0,0.0
+full_jax,425602,4232,2,8,0,0.0,0.0

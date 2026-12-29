@@ -1,0 +1,4 @@
+variant,environment_backend,model_backend,runner,seed,target_env_steps,last_logged_train_t_env,last_eval_t_env,wall_time_seconds,nominal_target_steps_per_second
+numpy_torch,numpy,torch,parallel_shared_memory,425602,5000,4800,4320,56.489,88.51
+torch_jax_env,jax,torch,jax_vmap,425602,5000,4664,4184,54.167,92.31
+full_jax,jax,jax,jax_vmap,425602,5000,5052,4232,45.404,110.12

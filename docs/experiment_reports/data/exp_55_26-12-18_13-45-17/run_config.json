@@ -1,0 +1,365 @@
+[
+  {
+    "batch_size_run": 25,
+    "communication_budgets": [
+      0,
+      1,
+      2
+    ],
+    "env": "team-nav-v0",
+    "env_args": {
+      "map_name": "3ga_2h_merge_project_goal",
+      "max_episode_steps": 30,
+      "n_agents": 3,
+      "n_agents_delay": 3,
+      "navigation_config": "submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml",
+      "navigation_start_curriculum": {
+        "enabled": true,
+        "final_near_goal_probability": 0.05,
+        "initial_near_goal_probability": 0.2
+      },
+      "team_delay_prob": 0.1
+    },
+    "epsilon_anneal_time": 3000000,
+    "files": [
+      "artifact/4803845450/wandb_manifest.json",
+      "artifact/4805381510/wandb_manifest.json",
+      "config.yaml",
+      "output.log",
+      "requirements.txt",
+      "wandb-metadata.json",
+      "wandb-summary.json"
+    ],
+    "hierarchical": {
+      "low_level_policy_strategy": "per_comms_level",
+      "max_iterations": 10,
+      "mock_evaluation_times": [
+        20000,
+        40000,
+        60000,
+        80000,
+        100000
+      ],
+      "n_calibration_episodes": 100,
+      "per_comms_level_workers": 1,
+      "pg_values": [
+        0,
+        0.1,
+        0.25,
+        0.4,
+        0.5
+      ],
+      "policy_scope": "shared_across_contexts",
+      "task_sequence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    "history_keys": [
+      "_runtime",
+      "_step",
+      "_timestamp",
+      "metrics/entropy_loss/comms_level_0.0",
+      "metrics/ep_length_mean/comms_level_0.0",
+      "metrics/episode_delay_steps_mean/comms_level_0.0",
+      "metrics/episode_had_delay_mean/comms_level_0.0",
+      "metrics/epsilon/comms_level_0.0",
+      "metrics/full_start_task_completed_mean/comms_level_0.0",
+      "metrics/full_start_task_completed_rate/comms_level_0.0",
+      "metrics/grad_norm/comms_level_0.0",
+      "metrics/loss/comms_level_0.0",
+      "metrics/mi_loss/comms_level_0.0",
+      "metrics/n_episodes/comms_level_0.0",
+      "metrics/navigation_failure_mean/comms_level_0.0",
+      "metrics/navigation_task_state_mean/comms_level_0.0",
+      "metrics/near_goal_start_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_rate/comms_level_0.0",
+      "metrics/project_failed_mean/comms_level_0.0",
+      "metrics/q_taken_mean/comms_level_0.0",
+      "metrics/return_mean/comms_level_0.0",
+      "metrics/return_std/comms_level_0.0",
+      "metrics/route_hazard_checked_mean/comms_level_0.0",
+      "metrics/route_hazard_triggered_mean/comms_level_0.0",
+      "metrics/sum_goal_hit_time_difference_mean/comms_level_0.0",
+      "metrics/target_mean/comms_level_0.0",
+      "metrics/task_completed_mean/comms_level_0.0",
+      "metrics/td_error_abs/comms_level_0.0",
+      "metrics/team_delay_step_rate/comms_level_0.0",
+      "t_env"
+    ],
+    "history_row_count": 4,
+    "run_id": "sg7uyyd6",
+    "run_name": "exp_55_26-12-18_13-45-17_sc_01_seed_430516",
+    "run_state": "failed",
+    "runner": "parallel_shared_memory",
+    "seed": 430516,
+    "summary_runtime_seconds": 165.96295171,
+    "t_max": 8000000,
+    "test_interval": 500000,
+    "test_nepisode": 50,
+    "use_cuda": true,
+    "wandb_created_at": "2026-12-21T16:12:11Z",
+    "wandb_mode": "offline"
+  },
+  {
+    "batch_size_run": 25,
+    "communication_budgets": [
+      0,
+      1,
+      2
+    ],
+    "env": "team-nav-v0",
+    "env_args": {
+      "map_name": "3ga_2h_merge_project_goal",
+      "max_episode_steps": 30,
+      "n_agents": 3,
+      "n_agents_delay": 3,
+      "navigation_config": "submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml",
+      "navigation_start_curriculum": {
+        "enabled": true,
+        "final_near_goal_probability": 0.05,
+        "initial_near_goal_probability": 0.2
+      },
+      "team_delay_prob": 0.1
+    },
+    "epsilon_anneal_time": 3000000,
+    "files": [
+      "artifact/4803845650/wandb_manifest.json",
+      "artifact/4805381521/wandb_manifest.json",
+      "config.yaml",
+      "output.log",
+      "requirements.txt",
+      "wandb-metadata.json",
+      "wandb-summary.json"
+    ],
+    "hierarchical": {
+      "low_level_policy_strategy": "per_comms_level",
+      "max_iterations": 10,
+      "mock_evaluation_times": [
+        20000,
+        40000,
+        60000,
+        80000,
+        100000
+      ],
+      "n_calibration_episodes": 100,
+      "per_comms_level_workers": 1,
+      "pg_values": [
+        0,
+        0.1,
+        0.25,
+        0.4,
+        0.5
+      ],
+      "policy_scope": "shared_across_contexts",
+      "task_sequence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    "history_keys": [
+      "_runtime",
+      "_step",
+      "_timestamp",
+      "metrics/entropy_loss/comms_level_0.0",
+      "metrics/ep_length_mean/comms_level_0.0",
+      "metrics/episode_delay_steps_mean/comms_level_0.0",
+      "metrics/episode_had_delay_mean/comms_level_0.0",
+      "metrics/epsilon/comms_level_0.0",
+      "metrics/full_start_task_completed_mean/comms_level_0.0",
+      "metrics/full_start_task_completed_rate/comms_level_0.0",
+      "metrics/grad_norm/comms_level_0.0",
+      "metrics/loss/comms_level_0.0",
+      "metrics/mi_loss/comms_level_0.0",
+      "metrics/n_episodes/comms_level_0.0",
+      "metrics/navigation_failure_mean/comms_level_0.0",
+      "metrics/navigation_task_state_mean/comms_level_0.0",
+      "metrics/near_goal_start_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_rate/comms_level_0.0",
+      "metrics/project_failed_mean/comms_level_0.0",
+      "metrics/q_taken_mean/comms_level_0.0",
+      "metrics/return_mean/comms_level_0.0",
+      "metrics/return_std/comms_level_0.0",
+      "metrics/route_hazard_checked_mean/comms_level_0.0",
+      "metrics/route_hazard_triggered_mean/comms_level_0.0",
+      "metrics/sum_goal_hit_time_difference_mean/comms_level_0.0",
+      "metrics/target_mean/comms_level_0.0",
+      "metrics/task_completed_mean/comms_level_0.0",
+      "metrics/td_error_abs/comms_level_0.0",
+      "metrics/team_delay_step_rate/comms_level_0.0",
+      "t_env"
+    ],
+    "history_row_count": 4,
+    "run_id": "bj0tlfgr",
+    "run_name": "exp_55_26-12-18_13-45-17_sc_01_seed_662965",
+    "run_state": "failed",
+    "runner": "parallel_shared_memory",
+    "seed": 662965,
+    "summary_runtime_seconds": 164.103220854,
+    "t_max": 8000000,
+    "test_interval": 500000,
+    "test_nepisode": 50,
+    "use_cuda": true,
+    "wandb_created_at": "2026-12-21T16:12:11Z",
+    "wandb_mode": "offline"
+  },
+  {
+    "batch_size_run": 25,
+    "communication_budgets": [
+      0,
+      1,
+      2
+    ],
+    "env": "team-nav-v0",
+    "env_args": {
+      "map_name": "3ga_2h_merge_project_goal",
+      "max_episode_steps": 30,
+      "n_agents": 3,
+      "n_agents_delay": 3,
+      "navigation_config": "submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml",
+      "navigation_start_curriculum": {
+        "enabled": true,
+        "final_near_goal_probability": 0.05,
+        "initial_near_goal_probability": 0.2
+      },
+      "team_delay_prob": 0.1
+    },
+    "epsilon_anneal_time": 3000000,
+    "files": [
+      "artifact/4803846099/wandb_manifest.json",
+      "artifact/4805381523/wandb_manifest.json",
+      "config.yaml",
+      "output.log",
+      "requirements.txt",
+      "wandb-metadata.json",
+      "wandb-summary.json"
+    ],
+    "hierarchical": {
+      "low_level_policy_strategy": "per_comms_level",
+      "max_iterations": 10,
+      "mock_evaluation_times": [
+        20000,
+        40000,
+        60000,
+        80000,
+        100000
+      ],
+      "n_calibration_episodes": 100,
+      "per_comms_level_workers": 1,
+      "pg_values": [
+        0,
+        0.1,
+        0.25,
+        0.4,
+        0.5
+      ],
+      "policy_scope": "shared_across_contexts",
+      "task_sequence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    "history_keys": [
+      "_runtime",
+      "_step",
+      "_timestamp",
+      "metrics/entropy_loss/comms_level_0.0",
+      "metrics/ep_length_mean/comms_level_0.0",
+      "metrics/episode_delay_steps_mean/comms_level_0.0",
+      "metrics/episode_had_delay_mean/comms_level_0.0",
+      "metrics/epsilon/comms_level_0.0",
+      "metrics/full_start_task_completed_mean/comms_level_0.0",
+      "metrics/full_start_task_completed_rate/comms_level_0.0",
+      "metrics/grad_norm/comms_level_0.0",
+      "metrics/loss/comms_level_0.0",
+      "metrics/mi_loss/comms_level_0.0",
+      "metrics/n_episodes/comms_level_0.0",
+      "metrics/navigation_failure_mean/comms_level_0.0",
+      "metrics/navigation_task_state_mean/comms_level_0.0",
+      "metrics/near_goal_start_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_mean/comms_level_0.0",
+      "metrics/near_goal_task_completed_rate/comms_level_0.0",
+      "metrics/project_failed_mean/comms_level_0.0",
+      "metrics/q_taken_mean/comms_level_0.0",
+      "metrics/return_mean/comms_level_0.0",
+      "metrics/return_std/comms_level_0.0",
+      "metrics/route_hazard_checked_mean/comms_level_0.0",
+      "metrics/route_hazard_triggered_mean/comms_level_0.0",
+      "metrics/sum_goal_hit_time_difference_mean/comms_level_0.0",
+      "metrics/target_mean/comms_level_0.0",
+      "metrics/task_completed_mean/comms_level_0.0",
+      "metrics/td_error_abs/comms_level_0.0",
+      "metrics/team_delay_step_rate/comms_level_0.0",
+      "t_env"
+    ],
+    "history_row_count": 4,
+    "run_id": "q4qfo1at",
+    "run_name": "exp_55_26-12-18_13-45-17_sc_01_seed_808180",
+    "run_state": "failed",
+    "runner": "parallel_shared_memory",
+    "seed": 808180,
+    "summary_runtime_seconds": 163.595268716,
+    "t_max": 8000000,
+    "test_interval": 500000,
+    "test_nepisode": 50,
+    "use_cuda": true,
+    "wandb_created_at": "2026-12-21T16:12:11Z",
+    "wandb_mode": "offline"
+  }
+]

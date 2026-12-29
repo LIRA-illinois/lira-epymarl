@@ -1,0 +1,849 @@
+measurement,variant,repeat,elapsed_ms,notes
+training_loop,full_jax,1,19614.286295021884,exp62 matched run; t_env=5060; rollouts=44; learner_updates=172
+main_path,full_jax,1,25215.713314013556,exp62 matched run; main() path; core imports occurred before timer
+runner_rollout,full_jax,1,2687.751563033089,exp62 matched run; startup/JIT/warmup call; excluded from steady median
+runner_rollout,full_jax,2,6.482800934463739,exp62 matched run; startup/JIT/warmup call; excluded from steady median
+runner_rollout,full_jax,3,2152.02674199827,exp62 matched run; startup/JIT/warmup call; excluded from steady median
+runner_rollout,full_jax,4,2122.748312074691,exp62 matched run; startup/JIT/warmup call; excluded from steady median
+runner_rollout,full_jax,5,7.862336002290249,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,6,8.625222952105105,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,7,8.303595008328557,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,8,6.492089945822954,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,9,6.431469926610589,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,10,6.125082029029727,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,11,6.494799978099763,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,12,7.000648998655379,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,13,6.147921085357666,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,14,6.070421077311039,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,15,6.008241907693446,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,16,5.910121952183545,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,17,6.086281966418028,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,18,5.8403529692441225,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,19,5.880551994778216,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,20,6.506929988972843,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,21,5.912042106501758,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,22,5.958191002719104,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,23,6.247970974072814,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,24,5.833992036059499,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,25,5.826072068884969,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,26,6.061152089387178,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,27,6.421489990316331,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,28,5.834231968037784,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,29,6.322721019387245,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,30,6.0182210290804505,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,31,6.074761040508747,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,32,5.8280229568481445,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,33,6.321090972051024,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,34,10.23742905817926,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,35,9.011663030833006,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,36,6.599569926038384,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,37,5.987972021102905,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,38,5.874502006918192,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,39,6.005120929330587,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,40,7.81884603202343,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,41,7.510527037084103,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,42,6.321549997664988,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,43,6.125320913270116,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+runner_rollout,full_jax,44,6.390681024640799,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,1,4654.224109952338,exp62 matched run; JIT compile variant; excluded from steady median
+learner_update,full_jax,2,3462.6261950470507,exp62 matched run; JIT compile variant; excluded from steady median
+learner_update,full_jax,3,19.74695990793407,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,4,19.99772898852825,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,5,22.6187709486112,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,6,20.180038991384208,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,7,20.122829009778798,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,8,20.71139693725854,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,9,23.71960796881467,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,10,20.314107998274267,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,11,19.966918975114822,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,12,20.154858008027077,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,13,20.57071798481047,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,14,18.967041978612542,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,15,19.173822016455233,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,16,18.96702207159251,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,17,21.840703091584146,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,18,21.390405017882586,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,19,20.41101804934442,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,20,20.597976981662214,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,21,19.81917000375688,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,22,15.263473032973707,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,23,15.79107204452157,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,24,15.377363073639572,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,25,15.591342933475971,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,26,15.222123940475285,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,27,15.383012942038476,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,28,15.540493070147932,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,29,15.021373983472586,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,30,15.275034005753696,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,31,15.034524025395513,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,32,15.063264057971537,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,33,15.043944003991783,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,34,15.244513982906938,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,35,15.005724970251322,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,36,15.086593921296299,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,37,15.925011015497148,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,38,15.703722951002419,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,39,16.529839951545,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,40,16.347070108167827,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,41,15.331872971728444,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,42,14.961584005504847,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,43,15.481762937270105,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,44,15.488182893022895,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,45,15.072733978740871,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,46,15.153573942370713,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,47,16.50700008030981,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,48,19.779160036705434,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,49,14.907604083418846,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,50,14.834105037152767,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,51,15.235622995533049,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,52,14.99332394450903,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,53,14.921183930709958,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,54,14.907883945852518,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,55,14.773014932870865,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,56,15.319422935135663,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,57,14.974453952163458,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,58,14.996393932960927,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,59,14.845984987914562,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,60,14.718035003170371,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,61,15.62924194149673,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,62,15.728971920907497,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,63,15.832392033189535,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,64,15.806372044607997,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,65,14.781464939005673,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,66,15.285174013115466,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,67,15.048633911646903,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,68,14.932965044863522,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,69,14.614726067520678,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,70,14.982444932684302,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,71,15.87356103118509,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,72,15.84894210100174,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,73,15.451053041033447,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,74,15.849452000111341,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,75,15.709721948951483,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,76,16.164931003004313,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,77,14.520106022246182,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,78,14.401506050489843,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,79,14.345825999043882,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,80,14.329075929708779,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,81,14.464025967754424,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,82,14.060177025385201,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,83,14.273356995545328,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,84,14.073878061026335,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,85,15.35790297202766,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,86,15.940662007778883,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,87,15.772521961480379,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,88,15.757741988636553,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,89,14.769545989111066,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,90,15.887822024524212,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,91,15.235424041748047,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,92,15.400413074530661,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,93,14.840775053016841,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,94,14.99551406595856,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,95,15.398743096739054,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,96,15.339314006268978,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,97,14.849134953692555,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,98,15.147823956795037,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,99,15.910282032564282,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,100,15.679661999456584,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,101,15.189383993856609,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,102,15.020823921076953,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,103,15.647951979190111,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,104,15.894990996457636,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,105,14.739474980160594,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,106,14.262557029724121,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,107,14.61422594729811,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,108,15.012933989055455,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,109,15.383793972432613,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,110,15.43712301645428,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,111,15.439482987858355,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,112,14.976465026848018,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,113,14.83836502302438,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,114,15.086813946254551,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,115,14.95093503035605,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,116,14.97003494296223,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,117,14.798874966800213,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,118,14.753394993022084,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,119,15.271184034645557,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,120,15.324432984925807,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,121,14.704305096529424,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,122,14.98651399742812,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,123,14.779535005800426,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,124,15.319233061745763,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,125,15.321113052777946,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,126,15.74738195631653,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,127,16.313901054672897,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,128,16.407479997724295,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,129,16.62028895225376,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,130,15.312252915464342,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,131,15.877981903031468,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,132,15.146054094657302,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,133,15.848831972107291,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,134,15.880582039244473,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,135,15.01324400305748,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,136,14.82287491671741,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,137,15.514431986957788,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,138,15.446163015440106,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,139,14.89267498254776,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,140,15.263583045452833,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,141,15.311773051507771,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,142,15.377903007902205,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,143,15.26600297074765,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,144,14.868814963847399,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,145,14.729924965649843,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,146,14.817645074799657,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,147,15.437213005498052,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,148,15.515142935328186,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,149,15.117183909751475,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,150,14.867014018818736,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,151,14.862854033708572,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,152,15.81206195987761,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,153,16.267630038782954,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,154,15.94261103309691,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,155,15.455203014425933,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,156,16.048531979322433,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,157,17.322948086075485,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,158,15.841052052564919,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,159,15.119904070161283,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,160,15.474393032491207,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,161,15.422702999785542,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,162,15.417873044498265,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,163,15.505913062952459,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,164,15.46101295389235,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,165,15.2998729608953,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,166,15.507942996919155,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,167,15.837861923500896,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,168,15.42209298349917,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,169,15.971622080542147,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,170,15.675961971282959,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,171,15.774850966408849,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+learner_update,full_jax,172,15.850262017920613,exp62 matched run; post-startup call; learner timing includes device_put and block_until_ready
+replay_insert,full_jax,1,0.10726007167249918,exp62 matched run; CPU replay stage
+replay_insert,full_jax,2,0.08828006684780121,exp62 matched run; CPU replay stage
+replay_insert,full_jax,3,0.07301999721676111,exp62 matched run; CPU replay stage
+replay_insert,full_jax,4,0.08607993368059397,exp62 matched run; CPU replay stage
+replay_insert,full_jax,5,0.1214098883792758,exp62 matched run; CPU replay stage
+replay_insert,full_jax,6,0.1078989589586854,exp62 matched run; CPU replay stage
+replay_insert,full_jax,7,0.1302490709349513,exp62 matched run; CPU replay stage
+replay_insert,full_jax,8,0.08542998693883419,exp62 matched run; CPU replay stage
+replay_insert,full_jax,9,0.07084000390022993,exp62 matched run; CPU replay stage
+replay_insert,full_jax,10,0.07149996235966682,exp62 matched run; CPU replay stage
+replay_insert,full_jax,11,0.09060907177627087,exp62 matched run; CPU replay stage
+replay_insert,full_jax,12,0.09731901809573174,exp62 matched run; CPU replay stage
+replay_insert,full_jax,13,0.08846900891512632,exp62 matched run; CPU replay stage
+replay_insert,full_jax,14,0.07178995292633772,exp62 matched run; CPU replay stage
+replay_insert,full_jax,15,0.0713900662958622,exp62 matched run; CPU replay stage
+replay_insert,full_jax,16,0.09599002078175545,exp62 matched run; CPU replay stage
+replay_insert,full_jax,17,0.0844000605866313,exp62 matched run; CPU replay stage
+replay_insert,full_jax,18,0.06912997923791409,exp62 matched run; CPU replay stage
+replay_insert,full_jax,19,0.07879000622779131,exp62 matched run; CPU replay stage
+replay_insert,full_jax,20,0.08350994903594255,exp62 matched run; CPU replay stage
+replay_insert,full_jax,21,0.07372000254690647,exp62 matched run; CPU replay stage
+replay_insert,full_jax,22,0.07226003799587488,exp62 matched run; CPU replay stage
+replay_insert,full_jax,23,0.08292892016470432,exp62 matched run; CPU replay stage
+replay_insert,full_jax,24,0.06927002687007189,exp62 matched run; CPU replay stage
+replay_insert,full_jax,25,0.06864999886602163,exp62 matched run; CPU replay stage
+replay_insert,full_jax,26,0.08206896018236876,exp62 matched run; CPU replay stage
+replay_insert,full_jax,27,0.07659895345568657,exp62 matched run; CPU replay stage
+replay_insert,full_jax,28,0.0728090526536107,exp62 matched run; CPU replay stage
+replay_insert,full_jax,29,0.08302007336169481,exp62 matched run; CPU replay stage
+replay_insert,full_jax,30,0.06927002687007189,exp62 matched run; CPU replay stage
+replay_insert,full_jax,31,0.07377006113529205,exp62 matched run; CPU replay stage
+replay_insert,full_jax,32,0.0711000757291913,exp62 matched run; CPU replay stage
+replay_insert,full_jax,33,0.08883001282811165,exp62 matched run; CPU replay stage
+replay_insert,full_jax,34,0.23700902238488197,exp62 matched run; CPU replay stage
+replay_insert,full_jax,35,0.09973999112844467,exp62 matched run; CPU replay stage
+replay_insert,full_jax,36,0.08815003093332052,exp62 matched run; CPU replay stage
+replay_insert,full_jax,37,0.08963001891970634,exp62 matched run; CPU replay stage
+replay_insert,full_jax,38,0.06758002564311028,exp62 matched run; CPU replay stage
+replay_insert,full_jax,39,0.0819900305941701,exp62 matched run; CPU replay stage
+replay_insert,full_jax,40,0.10669906623661518,exp62 matched run; CPU replay stage
+replay_insert,full_jax,41,0.12284901458770037,exp62 matched run; CPU replay stage
+replay_insert,full_jax,42,0.08334999438375235,exp62 matched run; CPU replay stage
+replay_insert,full_jax,43,0.08410995360463858,exp62 matched run; CPU replay stage
+replay_insert,full_jax,44,0.08725991938263178,exp62 matched run; CPU replay stage
+replay_sample,full_jax,1,0.0700000673532486,exp62 matched run; CPU replay stage
+replay_sample,full_jax,2,0.1271889777854085,exp62 matched run; CPU replay stage
+replay_sample,full_jax,3,0.12216996401548386,exp62 matched run; CPU replay stage
+replay_sample,full_jax,4,0.11448003351688385,exp62 matched run; CPU replay stage
+replay_sample,full_jax,5,0.35005901008844376,exp62 matched run; CPU replay stage
+replay_sample,full_jax,6,0.544218928553164,exp62 matched run; CPU replay stage
+replay_sample,full_jax,7,0.4244380397722125,exp62 matched run; CPU replay stage
+replay_sample,full_jax,8,0.3985990770161152,exp62 matched run; CPU replay stage
+replay_sample,full_jax,9,0.3044790355488658,exp62 matched run; CPU replay stage
+replay_sample,full_jax,10,0.44520897790789604,exp62 matched run; CPU replay stage
+replay_sample,full_jax,11,0.40551903657615185,exp62 matched run; CPU replay stage
+replay_sample,full_jax,12,0.4121389938518405,exp62 matched run; CPU replay stage
+replay_sample,full_jax,13,0.3539889585226774,exp62 matched run; CPU replay stage
+replay_sample,full_jax,14,0.4336580168455839,exp62 matched run; CPU replay stage
+replay_sample,full_jax,15,0.5166080081835389,exp62 matched run; CPU replay stage
+replay_sample,full_jax,16,0.3939580637961626,exp62 matched run; CPU replay stage
+replay_sample,full_jax,17,0.41055900510400534,exp62 matched run; CPU replay stage
+replay_sample,full_jax,18,0.5581679288297892,exp62 matched run; CPU replay stage
+replay_sample,full_jax,19,0.5455480422824621,exp62 matched run; CPU replay stage
+replay_sample,full_jax,20,0.5306679522618651,exp62 matched run; CPU replay stage
+replay_sample,full_jax,21,0.4476490430533886,exp62 matched run; CPU replay stage
+replay_sample,full_jax,22,0.449127983301878,exp62 matched run; CPU replay stage
+replay_sample,full_jax,23,0.48782897647470236,exp62 matched run; CPU replay stage
+replay_sample,full_jax,24,0.44960901141166687,exp62 matched run; CPU replay stage
+replay_sample,full_jax,25,0.30424899887293577,exp62 matched run; CPU replay stage
+replay_sample,full_jax,26,0.4098879871889949,exp62 matched run; CPU replay stage
+replay_sample,full_jax,27,0.4305979236960411,exp62 matched run; CPU replay stage
+replay_sample,full_jax,28,0.41831901762634516,exp62 matched run; CPU replay stage
+replay_sample,full_jax,29,0.2503889845684171,exp62 matched run; CPU replay stage
+replay_sample,full_jax,30,0.38499897345900536,exp62 matched run; CPU replay stage
+replay_sample,full_jax,31,0.3964189672842622,exp62 matched run; CPU replay stage
+replay_sample,full_jax,32,0.41560898534953594,exp62 matched run; CPU replay stage
+replay_sample,full_jax,33,0.26562903076410294,exp62 matched run; CPU replay stage
+replay_sample,full_jax,34,0.38893893361091614,exp62 matched run; CPU replay stage
+replay_sample,full_jax,35,0.3927890211343765,exp62 matched run; CPU replay stage
+replay_sample,full_jax,36,0.39586902130395174,exp62 matched run; CPU replay stage
+replay_sample,full_jax,37,0.32170896884053946,exp62 matched run; CPU replay stage
+replay_sample,full_jax,38,0.5018989322707057,exp62 matched run; CPU replay stage
+replay_sample,full_jax,39,0.5315779708325863,exp62 matched run; CPU replay stage
+replay_sample,full_jax,40,0.5227479850873351,exp62 matched run; CPU replay stage
+replay_sample,full_jax,41,0.35109894815832376,exp62 matched run; CPU replay stage
+replay_sample,full_jax,42,0.3688989672809839,exp62 matched run; CPU replay stage
+replay_sample,full_jax,43,0.43438898865133524,exp62 matched run; CPU replay stage
+replay_sample,full_jax,44,0.5023580742999911,exp62 matched run; CPU replay stage
+replay_sample,full_jax,45,0.28237001970410347,exp62 matched run; CPU replay stage
+replay_sample,full_jax,46,0.42430905159562826,exp62 matched run; CPU replay stage
+replay_sample,full_jax,47,0.5483590066432953,exp62 matched run; CPU replay stage
+replay_sample,full_jax,48,0.6192480213940144,exp62 matched run; CPU replay stage
+replay_sample,full_jax,49,0.25219900999218225,exp62 matched run; CPU replay stage
+replay_sample,full_jax,50,0.41370897088199854,exp62 matched run; CPU replay stage
+replay_sample,full_jax,51,0.4033889854326844,exp62 matched run; CPU replay stage
+replay_sample,full_jax,52,0.4024190129712224,exp62 matched run; CPU replay stage
+replay_sample,full_jax,53,0.2540790010243654,exp62 matched run; CPU replay stage
+replay_sample,full_jax,54,0.43459900189191103,exp62 matched run; CPU replay stage
+replay_sample,full_jax,55,0.39478903636336327,exp62 matched run; CPU replay stage
+replay_sample,full_jax,56,0.4035379970446229,exp62 matched run; CPU replay stage
+replay_sample,full_jax,57,0.2862990368157625,exp62 matched run; CPU replay stage
+replay_sample,full_jax,58,0.4038990009576082,exp62 matched run; CPU replay stage
+replay_sample,full_jax,59,0.37827901542186737,exp62 matched run; CPU replay stage
+replay_sample,full_jax,60,0.3651489969342947,exp62 matched run; CPU replay stage
+replay_sample,full_jax,61,0.3034790279343724,exp62 matched run; CPU replay stage
+replay_sample,full_jax,62,0.4753390094265342,exp62 matched run; CPU replay stage
+replay_sample,full_jax,63,0.45076897367835045,exp62 matched run; CPU replay stage
+replay_sample,full_jax,64,0.46208896674215794,exp62 matched run; CPU replay stage
+replay_sample,full_jax,65,0.23501890245825052,exp62 matched run; CPU replay stage
+replay_sample,full_jax,66,0.4425289807841182,exp62 matched run; CPU replay stage
+replay_sample,full_jax,67,0.3864180762320757,exp62 matched run; CPU replay stage
+replay_sample,full_jax,68,0.39646902587264776,exp62 matched run; CPU replay stage
+replay_sample,full_jax,69,0.23357989266514778,exp62 matched run; CPU replay stage
+replay_sample,full_jax,70,0.37204904947429895,exp62 matched run; CPU replay stage
+replay_sample,full_jax,71,0.44515798799693584,exp62 matched run; CPU replay stage
+replay_sample,full_jax,72,0.44791901018470526,exp62 matched run; CPU replay stage
+replay_sample,full_jax,73,0.28589903376996517,exp62 matched run; CPU replay stage
+replay_sample,full_jax,74,0.5803979001939297,exp62 matched run; CPU replay stage
+replay_sample,full_jax,75,0.4575290950015187,exp62 matched run; CPU replay stage
+replay_sample,full_jax,76,0.44903892558068037,exp62 matched run; CPU replay stage
+replay_sample,full_jax,77,0.24372909683734179,exp62 matched run; CPU replay stage
+replay_sample,full_jax,78,0.3250690642744303,exp62 matched run; CPU replay stage
+replay_sample,full_jax,79,0.32944907434284687,exp62 matched run; CPU replay stage
+replay_sample,full_jax,80,0.3250790759921074,exp62 matched run; CPU replay stage
+replay_sample,full_jax,81,0.23714907001703978,exp62 matched run; CPU replay stage
+replay_sample,full_jax,82,0.3391790669411421,exp62 matched run; CPU replay stage
+replay_sample,full_jax,83,0.29871007427573204,exp62 matched run; CPU replay stage
+replay_sample,full_jax,84,0.2954890951514244,exp62 matched run; CPU replay stage
+replay_sample,full_jax,85,0.30474900268018246,exp62 matched run; CPU replay stage
+replay_sample,full_jax,86,0.4813390551134944,exp62 matched run; CPU replay stage
+replay_sample,full_jax,87,0.4612579941749573,exp62 matched run; CPU replay stage
+replay_sample,full_jax,88,0.48295792657881975,exp62 matched run; CPU replay stage
+replay_sample,full_jax,89,0.24822901468724012,exp62 matched run; CPU replay stage
+replay_sample,full_jax,90,0.5555989919230342,exp62 matched run; CPU replay stage
+replay_sample,full_jax,91,0.42962899897247553,exp62 matched run; CPU replay stage
+replay_sample,full_jax,92,0.4646880552172661,exp62 matched run; CPU replay stage
+replay_sample,full_jax,93,0.25790894869714975,exp62 matched run; CPU replay stage
+replay_sample,full_jax,94,0.36604900378733873,exp62 matched run; CPU replay stage
+replay_sample,full_jax,95,0.5010690074414015,exp62 matched run; CPU replay stage
+replay_sample,full_jax,96,0.4180589457973838,exp62 matched run; CPU replay stage
+replay_sample,full_jax,97,0.25502999778836966,exp62 matched run; CPU replay stage
+replay_sample,full_jax,98,0.4254990490153432,exp62 matched run; CPU replay stage
+replay_sample,full_jax,99,0.5059180548414588,exp62 matched run; CPU replay stage
+replay_sample,full_jax,100,0.478878035210073,exp62 matched run; CPU replay stage
+replay_sample,full_jax,101,0.28997997287660837,exp62 matched run; CPU replay stage
+replay_sample,full_jax,102,0.41495892219245434,exp62 matched run; CPU replay stage
+replay_sample,full_jax,103,0.4187789745628834,exp62 matched run; CPU replay stage
+replay_sample,full_jax,104,0.5425179842859507,exp62 matched run; CPU replay stage
+replay_sample,full_jax,105,0.23981998674571514,exp62 matched run; CPU replay stage
+replay_sample,full_jax,106,0.32666896004229784,exp62 matched run; CPU replay stage
+replay_sample,full_jax,107,0.35444903187453747,exp62 matched run; CPU replay stage
+replay_sample,full_jax,108,0.4040980711579323,exp62 matched run; CPU replay stage
+replay_sample,full_jax,109,0.3098089946433902,exp62 matched run; CPU replay stage
+replay_sample,full_jax,110,0.4190979525446892,exp62 matched run; CPU replay stage
+replay_sample,full_jax,111,0.4602489061653614,exp62 matched run; CPU replay stage
+replay_sample,full_jax,112,0.3920190501958132,exp62 matched run; CPU replay stage
+replay_sample,full_jax,113,0.2336789621040225,exp62 matched run; CPU replay stage
+replay_sample,full_jax,114,0.4104679683223367,exp62 matched run; CPU replay stage
+replay_sample,full_jax,115,0.38095901254564524,exp62 matched run; CPU replay stage
+replay_sample,full_jax,116,0.4052090225741267,exp62 matched run; CPU replay stage
+replay_sample,full_jax,117,0.23724895436316729,exp62 matched run; CPU replay stage
+replay_sample,full_jax,118,0.37454895209521055,exp62 matched run; CPU replay stage
+replay_sample,full_jax,119,0.43177895713597536,exp62 matched run; CPU replay stage
+replay_sample,full_jax,120,0.4289880162104964,exp62 matched run; CPU replay stage
+replay_sample,full_jax,121,0.2303889486938715,exp62 matched run; CPU replay stage
+replay_sample,full_jax,122,0.386919011361897,exp62 matched run; CPU replay stage
+replay_sample,full_jax,123,0.4024890949949622,exp62 matched run; CPU replay stage
+replay_sample,full_jax,124,0.4254289669916034,exp62 matched run; CPU replay stage
+replay_sample,full_jax,125,0.27696904726326466,exp62 matched run; CPU replay stage
+replay_sample,full_jax,126,0.4116289783269167,exp62 matched run; CPU replay stage
+replay_sample,full_jax,127,0.5125589668750763,exp62 matched run; CPU replay stage
+replay_sample,full_jax,128,0.5281489575281739,exp62 matched run; CPU replay stage
+replay_sample,full_jax,129,0.5196980200707912,exp62 matched run; CPU replay stage
+replay_sample,full_jax,130,0.48007897567003965,exp62 matched run; CPU replay stage
+replay_sample,full_jax,131,0.5225989734753966,exp62 matched run; CPU replay stage
+replay_sample,full_jax,132,0.47362898476421833,exp62 matched run; CPU replay stage
+replay_sample,full_jax,133,0.39020890835672617,exp62 matched run; CPU replay stage
+replay_sample,full_jax,134,0.44629897456616163,exp62 matched run; CPU replay stage
+replay_sample,full_jax,135,0.5003379192203283,exp62 matched run; CPU replay stage
+replay_sample,full_jax,136,0.3693189937621355,exp62 matched run; CPU replay stage
+replay_sample,full_jax,137,0.3186889225617051,exp62 matched run; CPU replay stage
+replay_sample,full_jax,138,0.4420490004122257,exp62 matched run; CPU replay stage
+replay_sample,full_jax,139,0.4360680468380451,exp62 matched run; CPU replay stage
+replay_sample,full_jax,140,0.41092897299677134,exp62 matched run; CPU replay stage
+replay_sample,full_jax,141,0.268399016931653,exp62 matched run; CPU replay stage
+replay_sample,full_jax,142,0.43409899808466434,exp62 matched run; CPU replay stage
+replay_sample,full_jax,143,0.45016908552497625,exp62 matched run; CPU replay stage
+replay_sample,full_jax,144,0.38884906098246574,exp62 matched run; CPU replay stage
+replay_sample,full_jax,145,0.2482089912518859,exp62 matched run; CPU replay stage
+replay_sample,full_jax,146,0.36971899680793285,exp62 matched run; CPU replay stage
+replay_sample,full_jax,147,0.506217940710485,exp62 matched run; CPU replay stage
+replay_sample,full_jax,148,0.43250899761915207,exp62 matched run; CPU replay stage
+replay_sample,full_jax,149,0.27944904286414385,exp62 matched run; CPU replay stage
+replay_sample,full_jax,150,0.41949900332838297,exp62 matched run; CPU replay stage
+replay_sample,full_jax,151,0.41459896601736546,exp62 matched run; CPU replay stage
+replay_sample,full_jax,152,0.38887897972017527,exp62 matched run; CPU replay stage
+replay_sample,full_jax,153,0.3682089736685157,exp62 matched run; CPU replay stage
+replay_sample,full_jax,154,0.5233179545029998,exp62 matched run; CPU replay stage
+replay_sample,full_jax,155,0.4573189653456211,exp62 matched run; CPU replay stage
+replay_sample,full_jax,156,0.4777690628543496,exp62 matched run; CPU replay stage
+replay_sample,full_jax,157,0.47716894187033176,exp62 matched run; CPU replay stage
+replay_sample,full_jax,158,0.585068017244339,exp62 matched run; CPU replay stage
+replay_sample,full_jax,159,0.5320979980751872,exp62 matched run; CPU replay stage
+replay_sample,full_jax,160,0.41376904118806124,exp62 matched run; CPU replay stage
+replay_sample,full_jax,161,0.28173893224447966,exp62 matched run; CPU replay stage
+replay_sample,full_jax,162,0.43003796599805355,exp62 matched run; CPU replay stage
+replay_sample,full_jax,163,0.4262679722160101,exp62 matched run; CPU replay stage
+replay_sample,full_jax,164,0.43556804303079844,exp62 matched run; CPU replay stage
+replay_sample,full_jax,165,0.2808989956974983,exp62 matched run; CPU replay stage
+replay_sample,full_jax,166,0.44161907862871885,exp62 matched run; CPU replay stage
+replay_sample,full_jax,167,0.42892899364233017,exp62 matched run; CPU replay stage
+replay_sample,full_jax,168,0.454248976893723,exp62 matched run; CPU replay stage
+replay_sample,full_jax,169,0.3170589916408062,exp62 matched run; CPU replay stage
+replay_sample,full_jax,170,0.42240892071276903,exp62 matched run; CPU replay stage
+replay_sample,full_jax,171,0.43497898150235415,exp62 matched run; CPU replay stage
+replay_sample,full_jax,172,0.5317489849403501,exp62 matched run; CPU replay stage
+runner_rollout,numpy_torch,1,322.28944497182965,NumPy/Gymnasium runner with shared-memory workers; first four calls excluded from steady median
+runner_rollout,numpy_torch,2,111.05704598594457,NumPy/Gymnasium runner with shared-memory workers; first four calls excluded from steady median
+runner_rollout,numpy_torch,3,100.10491206776351,NumPy/Gymnasium runner with shared-memory workers; first four calls excluded from steady median
+runner_rollout,numpy_torch,4,115.5718999216333,NumPy/Gymnasium runner with shared-memory workers; first four calls excluded from steady median
+runner_rollout,numpy_torch,5,98.59469393268228,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,6,110.4741480667144,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,7,112.05332598183304,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,8,101.90816898830235,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,9,97.48318488709629,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,10,98.6203330103308,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,11,95.85550799965858,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,12,104.6882460359484,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,13,123.38107905816287,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,14,98.63678400870413,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,15,118.14261600375175,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,16,106.91594192758203,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,17,110.43698701541871,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,18,104.44311599712819,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,19,106.87097196932882,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,20,96.95116593502462,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,21,97.63375506736338,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,22,109.11348997615278,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,23,96.87315602786839,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,24,147.08679600153118,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,25,95.19189794082195,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,26,92.96101203653961,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,27,110.9352270141244,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,28,99.52650195918977,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,29,103.47013699356467,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,30,94.08376994542778,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,31,105.50189495552331,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,32,99.28006306290627,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,33,117.30671802069992,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,34,102.68445801921189,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,35,117.49732692260295,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,36,104.8824250465259,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,37,124.60185796953738,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,38,110.12386693619192,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,39,111.99443496298045,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,40,94.90976890083402,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,41,97.06314606592059,NumPy/Gymnasium runner with shared-memory workers
+runner_rollout,numpy_torch,42,116.88648897688836,NumPy/Gymnasium runner with shared-memory workers
+learner_update,numpy_torch,1,303.07575105689466,Torch MAIC learner on CUDA; synchronized around update; first two calls excluded from steady median
+learner_update,numpy_torch,2,165.72124091908336,Torch MAIC learner on CUDA; synchronized around update; first two calls excluded from steady median
+learner_update,numpy_torch,3,180.86466006934643,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,4,167.41002805065364,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,5,169.44750607945025,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,6,169.88545493222773,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,7,167.59736894164234,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,8,172.22766194026917,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,9,169.28347607608885,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,10,164.1619330039248,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,11,171.0935039445758,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,12,172.21375205554068,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,13,169.7527050273493,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,14,181.93540803622454,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,15,162.50120603945106,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,16,162.0752359740436,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,17,172.21512203104794,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,18,188.41874902136624,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,19,190.6548560364172,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,20,177.07773495931178,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,21,164.92530202958733,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,22,181.67169904336333,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,23,167.8813180187717,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,24,183.34633694030344,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,25,165.70037102792412,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,26,161.94230609107763,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,27,163.20541501045227,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,28,164.91819196380675,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,29,164.962352020666,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,30,167.14405897073448,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,31,164.86253205221146,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,32,162.00130700599402,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,33,174.00929902214557,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,34,168.27662801370025,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,35,163.19699492305517,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,36,175.3331369254738,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,37,165.87939101736993,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,38,162.04276599455625,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,39,183.91155591234565,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,40,170.92306399717927,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,41,165.86669103708118,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,42,165.68187100347131,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,43,161.76726599223912,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,44,164.78958202060312,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,45,162.96516393776983,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,46,161.96812607813627,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,47,172.45605203788728,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,48,168.95625600591302,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,49,163.5119440034032,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,50,172.85381199326366,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,51,164.2267630668357,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,52,162.55479597020894,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,53,185.08082500193268,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,54,174.7158180223778,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,55,193.81935195997357,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,56,169.99317496083677,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,57,163.80074399057776,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,58,186.51515198871493,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,59,168.42945700045675,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,60,168.0376681033522,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,61,171.62917205132544,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,62,162.66181506216526,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,63,163.37313398253173,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,64,167.6770580234006,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,65,166.22099000960588,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,66,177.84995399415493,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,67,169.9597160331905,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,68,167.1474890317768,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,69,180.74421002529562,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,70,175.35213800147176,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,71,176.67042603716254,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,72,168.86841703671962,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,73,164.156383019872,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,74,167.87691798526794,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,75,166.86295997351408,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,76,162.41734591312706,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,77,187.43236095178872,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,78,162.94362500775605,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,79,162.71077503915876,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,80,171.38824297580868,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,81,162.58616500999779,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,82,162.04827593173832,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,83,165.89289100375026,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,84,162.47237497009337,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,85,173.28339000232518,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,86,166.5872000157833,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,87,162.2086560819298,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,88,162.71821490954608,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,89,171.53956298716366,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,90,171.10825306735933,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,91,171.22495302464813,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,92,163.14271499868482,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,93,164.02422392275184,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,94,168.22147695347667,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,95,166.18495096918195,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,96,164.82061194255948,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,97,166.6134799597785,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,98,162.20786597114056,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,99,161.88145603518933,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,100,172.384510980919,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,101,171.9336019596085,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,102,173.08342992328107,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,103,176.4021459966898,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,104,166.9564989861101,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,105,177.56545508746058,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,106,181.8503689719364,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,107,166.47455003112555,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,108,165.44050199445337,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,109,162.95747505500913,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,110,161.41383699141443,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,111,167.29407908860594,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,112,165.8565409015864,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,113,162.46276500169188,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,114,167.40382800344378,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,115,163.2497439859435,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,116,164.8917319253087,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,117,172.05626191571355,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,118,163.4033750742674,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,119,162.48020506463945,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,120,167.1897480264306,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,121,166.03069100528955,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,122,356.7703770240769,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,123,170.0270150322467,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,124,182.57638707291335,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,125,165.5265319859609,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,126,162.45293500833213,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,127,165.06890195887536,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,128,166.15721001289785,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,129,167.24060894921422,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,130,178.2796640181914,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,131,174.41625893115997,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,132,162.728575989604,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,133,169.85372605267912,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,134,169.98781508300453,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,135,168.53304707910866,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,136,173.5288699856028,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,137,164.11472402978688,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,138,180.7897899998352,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,139,167.74191800504923,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,140,162.39266493357718,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,141,187.0581010589376,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,142,162.1436160057783,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,143,162.39873506128788,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,144,190.39616698864847,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,145,173.35953994188458,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,146,176.44702701363713,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,147,169.64906500652432,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,148,162.25611604750156,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,149,177.59672401007265,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,150,173.0461409315467,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,151,167.07624902483076,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,152,168.0769679369405,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,153,163.20242395158857,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,154,163.14398497343063,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,155,166.5132100461051,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,156,163.599374005571,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,157,164.6234430372715,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,158,165.49148096237332,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,159,171.7115918872878,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,160,182.1868180995807,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,161,164.12926302291453,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,162,163.80638408008963,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,163,181.01318995468318,Torch MAIC learner on CUDA; synchronized around update
+learner_update,numpy_torch,164,168.08227798901498,Torch MAIC learner on CUDA; synchronized around update
+replay_insert,numpy_torch,1,0.21866010501980782,CPU Torch replay insertion
+replay_insert,numpy_torch,2,0.24239998310804367,CPU Torch replay insertion
+replay_insert,numpy_torch,3,0.1859900075942278,CPU Torch replay insertion
+replay_insert,numpy_torch,4,0.20182004664093256,CPU Torch replay insertion
+replay_insert,numpy_torch,5,0.1978499349206686,CPU Torch replay insertion
+replay_insert,numpy_torch,6,0.20254903938621283,CPU Torch replay insertion
+replay_insert,numpy_torch,7,0.22982899099588394,CPU Torch replay insertion
+replay_insert,numpy_torch,8,0.20195997785776854,CPU Torch replay insertion
+replay_insert,numpy_torch,9,0.19738997798413038,CPU Torch replay insertion
+replay_insert,numpy_torch,10,0.1922199735417962,CPU Torch replay insertion
+replay_insert,numpy_torch,11,0.19910989794880152,CPU Torch replay insertion
+replay_insert,numpy_torch,12,0.19741908181458712,CPU Torch replay insertion
+replay_insert,numpy_torch,13,0.19243999850004911,CPU Torch replay insertion
+replay_insert,numpy_torch,14,0.1891499850898981,CPU Torch replay insertion
+replay_insert,numpy_torch,15,0.21100998856127262,CPU Torch replay insertion
+replay_insert,numpy_torch,16,0.19195990171283484,CPU Torch replay insertion
+replay_insert,numpy_torch,17,0.20268000662326813,CPU Torch replay insertion
+replay_insert,numpy_torch,18,0.19949907436966896,CPU Torch replay insertion
+replay_insert,numpy_torch,19,0.3331000916659832,CPU Torch replay insertion
+replay_insert,numpy_torch,20,0.22188900038599968,CPU Torch replay insertion
+replay_insert,numpy_torch,21,0.21606904920190573,CPU Torch replay insertion
+replay_insert,numpy_torch,22,0.18977897707372904,CPU Torch replay insertion
+replay_insert,numpy_torch,23,0.19329995848238468,CPU Torch replay insertion
+replay_insert,numpy_torch,24,0.2028601011261344,CPU Torch replay insertion
+replay_insert,numpy_torch,25,0.2657499862834811,CPU Torch replay insertion
+replay_insert,numpy_torch,26,0.1937089255079627,CPU Torch replay insertion
+replay_insert,numpy_torch,27,0.2584399189800024,CPU Torch replay insertion
+replay_insert,numpy_torch,28,0.1900800270959735,CPU Torch replay insertion
+replay_insert,numpy_torch,29,0.19676005467772484,CPU Torch replay insertion
+replay_insert,numpy_torch,30,0.18869899213314056,CPU Torch replay insertion
+replay_insert,numpy_torch,31,0.1940400106832385,CPU Torch replay insertion
+replay_insert,numpy_torch,32,0.18981005996465683,CPU Torch replay insertion
+replay_insert,numpy_torch,33,0.1930099679157138,CPU Torch replay insertion
+replay_insert,numpy_torch,34,0.2004000125452876,CPU Torch replay insertion
+replay_insert,numpy_torch,35,0.19888998940587044,CPU Torch replay insertion
+replay_insert,numpy_torch,36,0.18698000349104404,CPU Torch replay insertion
+replay_insert,numpy_torch,37,0.2419099910184741,CPU Torch replay insertion
+replay_insert,numpy_torch,38,0.2021499676629901,CPU Torch replay insertion
+replay_insert,numpy_torch,39,0.18874008674174547,CPU Torch replay insertion
+replay_insert,numpy_torch,40,0.19038899336010218,CPU Torch replay insertion
+replay_insert,numpy_torch,41,0.1892199506983161,CPU Torch replay insertion
+replay_insert,numpy_torch,42,0.1944600371643901,CPU Torch replay insertion
+replay_sample,numpy_torch,1,0.07005000952631235,CPU Torch replay sampling
+replay_sample,numpy_torch,2,0.07956998888403177,CPU Torch replay sampling
+replay_sample,numpy_torch,3,0.07241906132549047,CPU Torch replay sampling
+replay_sample,numpy_torch,4,0.10895007289946079,CPU Torch replay sampling
+replay_sample,numpy_torch,5,0.18891901709139347,CPU Torch replay sampling
+replay_sample,numpy_torch,6,0.4396289587020874,CPU Torch replay sampling
+replay_sample,numpy_torch,7,0.29887992423027754,CPU Torch replay sampling
+replay_sample,numpy_torch,8,0.2634190022945404,CPU Torch replay sampling
+replay_sample,numpy_torch,9,0.19845005590468645,CPU Torch replay sampling
+replay_sample,numpy_torch,10,0.2692500129342079,CPU Torch replay sampling
+replay_sample,numpy_torch,11,0.25510997511446476,CPU Torch replay sampling
+replay_sample,numpy_torch,12,0.2835289342328906,CPU Torch replay sampling
+replay_sample,numpy_torch,13,0.1773289404809475,CPU Torch replay sampling
+replay_sample,numpy_torch,14,0.28704002033919096,CPU Torch replay sampling
+replay_sample,numpy_torch,15,0.2802999224513769,CPU Torch replay sampling
+replay_sample,numpy_torch,16,0.2562999725341797,CPU Torch replay sampling
+replay_sample,numpy_torch,17,0.19159005023539066,CPU Torch replay sampling
+replay_sample,numpy_torch,18,0.40713895577937365,CPU Torch replay sampling
+replay_sample,numpy_torch,19,0.2896899823099375,CPU Torch replay sampling
+replay_sample,numpy_torch,20,0.40524895302951336,CPU Torch replay sampling
+replay_sample,numpy_torch,21,0.22369995713233948,CPU Torch replay sampling
+replay_sample,numpy_torch,22,0.2602690365165472,CPU Torch replay sampling
+replay_sample,numpy_torch,23,0.2843800466507673,CPU Torch replay sampling
+replay_sample,numpy_torch,24,0.3052100073546171,CPU Torch replay sampling
+replay_sample,numpy_torch,25,0.17155008390545845,CPU Torch replay sampling
+replay_sample,numpy_torch,26,0.27248996775597334,CPU Torch replay sampling
+replay_sample,numpy_torch,27,0.2941790735349059,CPU Torch replay sampling
+replay_sample,numpy_torch,28,0.3189489943906665,CPU Torch replay sampling
+replay_sample,numpy_torch,29,0.1762800384312868,CPU Torch replay sampling
+replay_sample,numpy_torch,30,0.2652299590408802,CPU Torch replay sampling
+replay_sample,numpy_torch,31,0.27000904083251953,CPU Torch replay sampling
+replay_sample,numpy_torch,32,0.27753005269914865,CPU Torch replay sampling
+replay_sample,numpy_torch,33,0.17339002806693316,CPU Torch replay sampling
+replay_sample,numpy_torch,34,0.26167009491473436,CPU Torch replay sampling
+replay_sample,numpy_torch,35,0.26747898664325476,CPU Torch replay sampling
+replay_sample,numpy_torch,36,0.27302897069603205,CPU Torch replay sampling
+replay_sample,numpy_torch,37,0.18194993026554585,CPU Torch replay sampling
+replay_sample,numpy_torch,38,0.2590289805084467,CPU Torch replay sampling
+replay_sample,numpy_torch,39,0.3656200133264065,CPU Torch replay sampling
+replay_sample,numpy_torch,40,0.32906001433730125,CPU Torch replay sampling
+replay_sample,numpy_torch,41,0.18602004274725914,CPU Torch replay sampling
+replay_sample,numpy_torch,42,0.34837890416383743,CPU Torch replay sampling
+replay_sample,numpy_torch,43,0.2636489225551486,CPU Torch replay sampling
+replay_sample,numpy_torch,44,0.25501998607069254,CPU Torch replay sampling
+replay_sample,numpy_torch,45,0.17089000903069973,CPU Torch replay sampling
+replay_sample,numpy_torch,46,0.26190001517534256,CPU Torch replay sampling
+replay_sample,numpy_torch,47,0.2590399235486984,CPU Torch replay sampling
+replay_sample,numpy_torch,48,0.4806789802387357,CPU Torch replay sampling
+replay_sample,numpy_torch,49,0.18072908278554678,CPU Torch replay sampling
+replay_sample,numpy_torch,50,0.32599992118775845,CPU Torch replay sampling
+replay_sample,numpy_torch,51,0.26783894281834364,CPU Torch replay sampling
+replay_sample,numpy_torch,52,0.2810900332406163,CPU Torch replay sampling
+replay_sample,numpy_torch,53,0.19689009059220552,CPU Torch replay sampling
+replay_sample,numpy_torch,54,0.295298988930881,CPU Torch replay sampling
+replay_sample,numpy_torch,55,0.26855000760406256,CPU Torch replay sampling
+replay_sample,numpy_torch,56,0.3111390396952629,CPU Torch replay sampling
+replay_sample,numpy_torch,57,0.17405999824404716,CPU Torch replay sampling
+replay_sample,numpy_torch,58,0.31554000452160835,CPU Torch replay sampling
+replay_sample,numpy_torch,59,0.28944003861397505,CPU Torch replay sampling
+replay_sample,numpy_torch,60,0.27101999148726463,CPU Torch replay sampling
+replay_sample,numpy_torch,61,0.18231000285595655,CPU Torch replay sampling
+replay_sample,numpy_torch,62,0.2671199617907405,CPU Torch replay sampling
+replay_sample,numpy_torch,63,0.29448000714182854,CPU Torch replay sampling
+replay_sample,numpy_torch,64,0.3150599077343941,CPU Torch replay sampling
+replay_sample,numpy_torch,65,0.18912996165454388,CPU Torch replay sampling
+replay_sample,numpy_torch,66,0.2906499430537224,CPU Torch replay sampling
+replay_sample,numpy_torch,67,0.42967009358108044,CPU Torch replay sampling
+replay_sample,numpy_torch,68,0.2742490032687783,CPU Torch replay sampling
+replay_sample,numpy_torch,69,0.29150897171348333,CPU Torch replay sampling
+replay_sample,numpy_torch,70,0.36026001907885075,CPU Torch replay sampling
+replay_sample,numpy_torch,71,0.2850389573723078,CPU Torch replay sampling
+replay_sample,numpy_torch,72,0.31320995185524225,CPU Torch replay sampling
+replay_sample,numpy_torch,73,0.20574999507516623,CPU Torch replay sampling
+replay_sample,numpy_torch,74,0.2643089974299073,CPU Torch replay sampling
+replay_sample,numpy_torch,75,0.32956001814454794,CPU Torch replay sampling
+replay_sample,numpy_torch,76,0.2610089723020792,CPU Torch replay sampling
+replay_sample,numpy_torch,77,0.17637002747505903,CPU Torch replay sampling
+replay_sample,numpy_torch,78,0.296279089525342,CPU Torch replay sampling
+replay_sample,numpy_torch,79,0.2968290355056524,CPU Torch replay sampling
+replay_sample,numpy_torch,80,0.3045200137421489,CPU Torch replay sampling
+replay_sample,numpy_torch,81,0.17973000649362803,CPU Torch replay sampling
+replay_sample,numpy_torch,82,0.2594300312921405,CPU Torch replay sampling
+replay_sample,numpy_torch,83,0.2693290589377284,CPU Torch replay sampling
+replay_sample,numpy_torch,84,0.2998790005221963,CPU Torch replay sampling
+replay_sample,numpy_torch,85,0.16857997979968786,CPU Torch replay sampling
+replay_sample,numpy_torch,86,0.3162800567224622,CPU Torch replay sampling
+replay_sample,numpy_torch,87,0.26717002037912607,CPU Torch replay sampling
+replay_sample,numpy_torch,88,0.2866999711841345,CPU Torch replay sampling
+replay_sample,numpy_torch,89,0.186449964530766,CPU Torch replay sampling
+replay_sample,numpy_torch,90,0.30993903055787086,CPU Torch replay sampling
+replay_sample,numpy_torch,91,0.2602500608190894,CPU Torch replay sampling
+replay_sample,numpy_torch,92,0.3147899406030774,CPU Torch replay sampling
+replay_sample,numpy_torch,93,0.1835899893194437,CPU Torch replay sampling
+replay_sample,numpy_torch,94,0.259198946878314,CPU Torch replay sampling
+replay_sample,numpy_torch,95,0.41187996976077557,CPU Torch replay sampling
+replay_sample,numpy_torch,96,0.2822789829224348,CPU Torch replay sampling
+replay_sample,numpy_torch,97,0.17550005577504635,CPU Torch replay sampling
+replay_sample,numpy_torch,98,0.2559490967541933,CPU Torch replay sampling
+replay_sample,numpy_torch,99,0.2972290385514498,CPU Torch replay sampling
+replay_sample,numpy_torch,100,0.2519399859011173,CPU Torch replay sampling
+replay_sample,numpy_torch,101,0.2484290162101388,CPU Torch replay sampling
+replay_sample,numpy_torch,102,0.2696899464353919,CPU Torch replay sampling
+replay_sample,numpy_torch,103,0.5270501133054495,CPU Torch replay sampling
+replay_sample,numpy_torch,104,0.28768996708095074,CPU Torch replay sampling
+replay_sample,numpy_torch,105,0.17341994680464268,CPU Torch replay sampling
+replay_sample,numpy_torch,106,0.3547300584614277,CPU Torch replay sampling
+replay_sample,numpy_torch,107,0.2984890015795827,CPU Torch replay sampling
+replay_sample,numpy_torch,108,0.2676500007510185,CPU Torch replay sampling
+replay_sample,numpy_torch,109,0.17550901975482702,CPU Torch replay sampling
+replay_sample,numpy_torch,110,0.2735889283940196,CPU Torch replay sampling
+replay_sample,numpy_torch,111,0.3024199977517128,CPU Torch replay sampling
+replay_sample,numpy_torch,112,0.3643290838226676,CPU Torch replay sampling
+replay_sample,numpy_torch,113,0.19182998221367598,CPU Torch replay sampling
+replay_sample,numpy_torch,114,0.28047000523656607,CPU Torch replay sampling
+replay_sample,numpy_torch,115,0.34456991124898195,CPU Torch replay sampling
+replay_sample,numpy_torch,116,0.25179004296660423,CPU Torch replay sampling
+replay_sample,numpy_torch,117,0.1794990384951234,CPU Torch replay sampling
+replay_sample,numpy_torch,118,0.26664999313652515,CPU Torch replay sampling
+replay_sample,numpy_torch,119,0.2752690343186259,CPU Torch replay sampling
+replay_sample,numpy_torch,120,0.2907100133597851,CPU Torch replay sampling
+replay_sample,numpy_torch,121,0.17623999156057835,CPU Torch replay sampling
+replay_sample,numpy_torch,122,0.2642100444063544,CPU Torch replay sampling
+replay_sample,numpy_torch,123,0.2805599942803383,CPU Torch replay sampling
+replay_sample,numpy_torch,124,0.4045589594170451,CPU Torch replay sampling
+replay_sample,numpy_torch,125,0.180169939994812,CPU Torch replay sampling
+replay_sample,numpy_torch,126,0.2675990108400583,CPU Torch replay sampling
+replay_sample,numpy_torch,127,0.2753800945356488,CPU Torch replay sampling
+replay_sample,numpy_torch,128,0.3329189494252205,CPU Torch replay sampling
+replay_sample,numpy_torch,129,0.18874998204410076,CPU Torch replay sampling
+replay_sample,numpy_torch,130,0.2865700516849756,CPU Torch replay sampling
+replay_sample,numpy_torch,131,0.3323899582028389,CPU Torch replay sampling
+replay_sample,numpy_torch,132,0.26722007896751165,CPU Torch replay sampling
+replay_sample,numpy_torch,133,0.19301008433103561,CPU Torch replay sampling
+replay_sample,numpy_torch,134,0.33206900116056204,CPU Torch replay sampling
+replay_sample,numpy_torch,135,0.26743998751044273,CPU Torch replay sampling
+replay_sample,numpy_torch,136,0.4885799717158079,CPU Torch replay sampling
+replay_sample,numpy_torch,137,0.17862999811768532,CPU Torch replay sampling
+replay_sample,numpy_torch,138,0.3620089264586568,CPU Torch replay sampling
+replay_sample,numpy_torch,139,0.2864390844479203,CPU Torch replay sampling
+replay_sample,numpy_torch,140,0.2676300937309861,CPU Torch replay sampling
+replay_sample,numpy_torch,141,0.2340991050004959,CPU Torch replay sampling
+replay_sample,numpy_torch,142,0.2572799567133188,CPU Torch replay sampling
+replay_sample,numpy_torch,143,0.3152890130877495,CPU Torch replay sampling
+replay_sample,numpy_torch,144,0.28124009259045124,CPU Torch replay sampling
+replay_sample,numpy_torch,145,0.1879699993878603,CPU Torch replay sampling
+replay_sample,numpy_torch,146,0.3106700023636222,CPU Torch replay sampling
+replay_sample,numpy_torch,147,0.41225901804864407,CPU Torch replay sampling
+replay_sample,numpy_torch,148,0.2789400750771165,CPU Torch replay sampling
+replay_sample,numpy_torch,149,0.17871009185910225,CPU Torch replay sampling
+replay_sample,numpy_torch,150,0.2779900096356869,CPU Torch replay sampling
+replay_sample,numpy_torch,151,0.2896200167015195,CPU Torch replay sampling
+replay_sample,numpy_torch,152,0.26753905694931746,CPU Torch replay sampling
+replay_sample,numpy_torch,153,0.18136005382984877,CPU Torch replay sampling
+replay_sample,numpy_torch,154,0.31883991323411465,CPU Torch replay sampling
+replay_sample,numpy_torch,155,0.3216789336875081,CPU Torch replay sampling
+replay_sample,numpy_torch,156,0.28581894002854824,CPU Torch replay sampling
+replay_sample,numpy_torch,157,0.1770290546119213,CPU Torch replay sampling
+replay_sample,numpy_torch,158,0.32163900323212147,CPU Torch replay sampling
+replay_sample,numpy_torch,159,0.28141995426267385,CPU Torch replay sampling
+replay_sample,numpy_torch,160,0.41306891944259405,CPU Torch replay sampling
+replay_sample,numpy_torch,161,0.19101891666650772,CPU Torch replay sampling
+replay_sample,numpy_torch,162,0.29887002892792225,CPU Torch replay sampling
+replay_sample,numpy_torch,163,0.2570300130173564,CPU Torch replay sampling
+replay_sample,numpy_torch,164,0.28176000341773033,CPU Torch replay sampling
+training_loop,numpy_torch,1,34310.586965992115,t_env=5040; rollouts=42; learner_updates=164
+main_path,numpy_torch,1,44107.091028941795,main() path; excludes imports performed by benchmark harness

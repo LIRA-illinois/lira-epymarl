@@ -1,0 +1,20 @@
+=== sg7uyyd6 seed=430516 state=failed ===
+[INFO 13:46:06] root =========================
+[INFO 13:46:06] root WANDB RUN ID: sg7uyyd6
+[INFO 13:46:06] root =========================
+[INFO 13:48:05] root Updated target network
+[INFO 13:48:58] root Updated target network
+
+=== bj0tlfgr seed=662965 state=failed ===
+[INFO 13:46:06] root =========================
+[INFO 13:46:06] root WANDB RUN ID: bj0tlfgr
+[INFO 13:46:06] root =========================
+[INFO 13:48:04] root Updated target network
+[INFO 13:48:56] root Updated target network
+
+=== q4qfo1at seed=808180 state=failed ===
+[INFO 13:46:06] root =========================
+[INFO 13:46:06] root WANDB RUN ID: q4qfo1at
+[INFO 13:46:06] root =========================
+[INFO 13:48:03] root Updated target network
+[INFO 13:48:56] root Updated target network
