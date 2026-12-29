@@ -1,3 +1,7 @@
+import os
+
+os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+
 import logging
 import sys
 import warnings
