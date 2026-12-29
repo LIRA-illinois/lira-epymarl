@@ -1,0 +1,84 @@
+\begin{figure*}[t]
+  \centering
+  \begin{tikzpicture}[
+    font=\small,
+    >=stealth,
+    panel/.style={
+      draw=black!45,
+      rounded corners=2pt,
+      minimum width=7.8cm,
+      minimum height=4.7cm,
+      inner sep=0.25cm,
+      anchor=north west
+    },
+    box/.style={
+      draw=black!65,
+      rounded corners=2pt,
+      align=center,
+      font=\scriptsize,
+      text width=1.5cm,
+      minimum height=0.8cm,
+      inner sep=2pt
+    },
+    widebox/.style={
+      draw=black!65,
+      rounded corners=2pt,
+      align=center,
+      font=\scriptsize,
+      text width=2.15cm,
+      minimum height=0.8cm,
+      inner sep=2pt
+    },
+    arrow/.style={->,line width=0.7pt},
+    heading/.style={font=\small\bfseries,anchor=west},
+    note/.style={font=\scriptsize,align=center,text width=7.1cm}
+  ]
+    \node[panel] (before) at (0,0) {};
+    \node[heading] at ([xshift=0.25cm,yshift=-0.25cm]before.north west)
+      {Before: one replay sample per learner call};
+
+    \node[box] (replay) at ([xshift=1.05cm,yshift=-1.55cm]before.north west)
+      {CPU replay\\buffer};
+    \node[box] (sample) at ([xshift=3.05cm,yshift=-1.55cm]before.north west)
+      {Sample one\\batch};
+    \node[box] (transfer) at ([xshift=5.05cm,yshift=-1.55cm]before.north west)
+      {Convert +\\device transfer};
+    \node[widebox] (update) at ([xshift=6.9cm,yshift=-1.55cm]before.north west)
+      {JIT update\\\(U_i\)};
+
+    \draw[arrow] (replay) -- (sample);
+    \draw[arrow] (sample) -- (transfer);
+    \draw[arrow] (transfer) -- (update);
+    \node[note] at ([xshift=3.9cm,yshift=-2.75cm]before.north west)
+      {Repeat \(K\) times: sample, transfer, dispatch one update, then use its updated parameters for the next update.};
+
+    \node[panel] (after) at (8.2,0) {};
+    \node[heading] at ([xshift=0.25cm,yshift=-0.25cm]after.north west)
+      {After: block the handoff, keep updates ordered};
+
+    \node[box] (replayblock) at ([xshift=1.05cm,yshift=-1.55cm]after.north west)
+      {CPU replay\\buffer};
+    \node[box] (sampleblock) at ([xshift=3.05cm,yshift=-1.55cm]after.north west)
+      {Sample \(K\)\\batches};
+    \node[box] (stack) at ([xshift=5.05cm,yshift=-1.55cm]after.north west)
+      {Stack +\\batched transfer};
+    \node[widebox] (scan) at ([xshift=6.9cm,yshift=-1.55cm]after.north west)
+      {Compiled\\\(lax.scan\)};
+
+    \draw[arrow] (replayblock) -- (sampleblock);
+    \draw[arrow] (sampleblock) -- (stack);
+    \draw[arrow] (stack) -- (scan);
+    \node[note] at ([xshift=3.9cm,yshift=-2.75cm]after.north west)
+      {Inside the scan: \(U_1 \rightarrow U_2 \rightarrow \cdots \rightarrow U_K\). Each step carries updated parameters, optimizer state, target state, and RNG to the next.};
+
+    \node[
+      anchor=north,
+      align=center,
+      font=\scriptsize,
+      text width=15cm
+    ] at (8.0,-5.05)
+      {Same number and order of updates; only CPU-to-device transfer and JAX dispatch are amortized.};
+  \end{tikzpicture}
+  \caption{The proposed optimization batches replay handoff and compiles a block of sequential JAX learner updates.}
+  \label{fig:maic-jax-update-blocking}
+\end{figure*}
