@@ -48,12 +48,21 @@ parameters:
     values: [qmix]
   runner:
     values: [jax_vmap]
+  # Keep JAX rollout synchronous; use partial scan unrolling, not update blocking.
+  jax_learner_scan_unroll:
+    values: [8]
+  jax_update_block_size:
+    values: [1]
+  # src/main.py disables JAX GPU preallocation unless explicitly overridden.
 
   ##################
   # Environment config
   ##################
   batch_size_run:
-    values: [250]
+    values: [32]
+  # Keep the replay learner minibatch unchanged from the Exp65 baseline.
+  batch_size:
+    values: [32]
   t_max:
     values: [8_000_000]
   epsilon_anneal_time:
