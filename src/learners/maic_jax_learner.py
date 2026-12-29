@@ -33,6 +33,10 @@ class MAICJaxLearner:
         if episode_limit is None:
             episode_limit = args.env_args.get("max_episode_steps", 1)
         self.max_sequence_length = int(episode_limit) + 1
+        scan_unroll = int(getattr(args, "jax_learner_scan_unroll", 1))
+        if scan_unroll < 1:
+            raise ValueError("jax_learner_scan_unroll must be positive.")
+        self.scan_unroll = min(scan_unroll, self.max_sequence_length)
         self.target_update_interval_steps = args.target_update_interval * episode_limit
 
         policy_context_shape = scheme.get("policy_context", {}).get("vshape")
@@ -75,8 +79,16 @@ class MAICJaxLearner:
             ),
         )
         self.opt_state = jax.device_put(self._optimizer.init(self.params), self.device)
+        self.update_block_size = int(getattr(args, "jax_update_block_size", 1))
+        if self.update_block_size < 1:
+            raise ValueError("jax_update_block_size must be positive.")
+        train_step = self._build_train_step()
         self._train_step = jax.jit(
-            self._build_train_step(),
+            train_step,
+            static_argnames=("default_msg_budget",),
+        )
+        self._train_steps = jax.jit(
+            self._build_train_steps(train_step),
             static_argnames=("default_msg_budget",),
         )
 
@@ -85,6 +97,7 @@ class MAICJaxLearner:
         n_agents = args.n_agents
         mixer_type = self.mixer_type
         policy_context_dim = self.policy_context_dim
+        scan_unroll = self.scan_unroll
 
         def build_inputs(arrays):
             batch_size, sequence_length = arrays["obs"].shape[:2]
@@ -184,6 +197,7 @@ class MAICJaxLearner:
                 body,
                 (initial_hidden, batch_stats, key),
                 scan_inputs,
+                unroll=scan_unroll,
             )
             return (
                 jnp.swapaxes(q_values, 0, 1),
@@ -370,6 +384,75 @@ class MAICJaxLearner:
 
         return update
 
+    def _build_train_steps(self, train_step):
+        def update_block(
+            params,
+            batch_stats,
+            target_params,
+            target_batch_stats,
+            opt_state,
+            rng_key,
+            arrays,
+            update_targets,
+            *,
+            default_msg_budget,
+        ):
+            def body(carry, inputs):
+                (
+                    current_params,
+                    current_batch_stats,
+                    current_target_params,
+                    current_target_batch_stats,
+                    current_opt_state,
+                    current_rng_key,
+                ) = carry
+                batch_arrays, update_target = inputs
+                next_rng_key, step_key = jax.random.split(current_rng_key)
+                (
+                    next_params,
+                    next_batch_stats,
+                    next_target_params,
+                    next_target_batch_stats,
+                    next_opt_state,
+                    logs,
+                ) = train_step(
+                    current_params,
+                    current_batch_stats,
+                    current_target_params,
+                    current_target_batch_stats,
+                    current_opt_state,
+                    batch_arrays,
+                    step_key,
+                    update_target,
+                    default_msg_budget=default_msg_budget,
+                )
+                next_carry = (
+                    next_params,
+                    next_batch_stats,
+                    next_target_params,
+                    next_target_batch_stats,
+                    next_opt_state,
+                    next_rng_key,
+                )
+                return next_carry, logs
+
+            initial_carry = (
+                params,
+                batch_stats,
+                target_params,
+                target_batch_stats,
+                opt_state,
+                rng_key,
+            )
+            final_carry, logs = jax.lax.scan(
+                body,
+                initial_carry,
+                (arrays, update_targets),
+            )
+            return (*final_carry, logs)
+
+        return update_block
+
     def train(self, batch, t_env: int, episode_num: int):
         del episode_num
         prepare_for_logging = t_env - self.log_stats_t >= self.args.learner_log_interval
@@ -412,6 +495,81 @@ class MAICJaxLearner:
                     t_env,
                 )
             self.log_stats_t = t_env
+
+    def train_many(self, batches, t_env: int):
+        if not batches:
+            raise ValueError("train_many requires at least one replay batch.")
+        if len(batches) == 1:
+            self.train(batches[0], t_env, episode_num=0)
+            return
+
+        arrays = _batches_to_jax(
+            batches,
+            self.args,
+            self.device,
+            self.max_sequence_length,
+        )
+        update_target_flags = []
+        last_target_update_t_env = self.last_target_update_t_env
+        for _ in batches:
+            update_target = (
+                t_env - last_target_update_t_env
+            ) >= self.target_update_interval_steps
+            update_target_flags.append(update_target)
+            if update_target:
+                last_target_update_t_env = t_env
+
+        prepare_for_logging_flags = []
+        log_stats_t = self.log_stats_t
+        for _ in batches:
+            prepare_for_logging = (
+                t_env - log_stats_t
+            ) >= self.args.learner_log_interval
+            prepare_for_logging_flags.append(prepare_for_logging)
+            if prepare_for_logging:
+                log_stats_t = t_env
+
+        (
+            self.params,
+            self.batch_stats,
+            self.target_params,
+            self.target_batch_stats,
+            self.opt_state,
+            self._rng_key,
+            logs,
+        ) = self._train_steps(
+            self.params,
+            self.batch_stats,
+            self.target_params,
+            self.target_batch_stats,
+            self.opt_state,
+            self._rng_key,
+            arrays,
+            jax.device_put(jnp.asarray(update_target_flags), self.device),
+            default_msg_budget=self.mac.msg_budget_per_agent,
+        )
+
+        self.mac.params = self.params["agent"]
+        self.mac.batch_stats = self.batch_stats
+        if any(update_target_flags):
+            self.last_target_update_t_env = last_target_update_t_env
+            if hasattr(self.logger, "console_logger"):
+                for update_target in update_target_flags:
+                    if update_target:
+                        self.logger.console_logger.info("Updated JAX target network")
+
+        if any(prepare_for_logging_flags):
+            host_logs = jax.device_get(logs)
+            for update_idx, prepare_for_logging in enumerate(prepare_for_logging_flags):
+                if not prepare_for_logging:
+                    continue
+                for name, values in host_logs.items():
+                    self.logger.log_stat(
+                        name,
+                        float(np.asarray(values[update_idx])),
+                        t_env,
+                    )
+                self.log_stats_t = t_env
 
     def cuda(self):
         return self
@@ -475,7 +633,7 @@ class MAICJaxLearner:
             self.opt_state = jax.tree_util.tree_unflatten(treedef, flat_state)
 
 
-def _batch_to_jax(batch, args, device, max_sequence_length=None):
+def _batch_to_numpy(batch, args, max_sequence_length=None):
     fields = {
         "obs": np.float32,
         "actions": np.int32,
@@ -530,4 +688,25 @@ def _batch_to_jax(batch, args, device, max_sequence_length=None):
             padding[1] = (0, padding_length)
             arrays[name] = np.pad(value, padding)
     arrays["valid_length"] = np.asarray(valid_length, dtype=np.int32)
+    return arrays
+
+
+def _batch_to_jax(batch, args, device, max_sequence_length=None):
+    arrays = _batch_to_numpy(batch, args, max_sequence_length)
+    return jax.device_put(arrays, device)
+
+
+def _batches_to_jax(batches, args, device, max_sequence_length=None):
+    if not batches:
+        raise ValueError("At least one replay batch is required.")
+    host_batches = [
+        _batch_to_numpy(batch, args, max_sequence_length) for batch in batches
+    ]
+    field_names = host_batches[0].keys()
+    if any(batch.keys() != field_names for batch in host_batches[1:]):
+        raise ValueError("Replay batches must have matching fields.")
+    arrays = {
+        name: np.stack([batch[name] for batch in host_batches], axis=0)
+        for name in field_names
+    }
     return jax.device_put(arrays, device)

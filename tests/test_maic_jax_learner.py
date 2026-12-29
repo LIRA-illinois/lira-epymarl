@@ -196,6 +196,68 @@ def test_jax_maic_learner_updates_and_round_trips_checkpoint(tmp_path):
     assert (tmp_path / "optax_state.npz").is_file()
 
 
+def test_jax_maic_train_many_matches_sequential_updates():
+    sequential_args = _args(jax_learner_scan_unroll=1)
+    block_args = _args(jax_learner_scan_unroll=8)
+    scheme, batch = _scheme_and_batch(sequential_args)
+
+    class Logger:
+        def __init__(self):
+            self.stats = {}
+
+        def log_stat(self, name, value, t):
+            self.stats[name] = (value, t)
+
+    sequential_logger = Logger()
+    block_logger = Logger()
+    sequential_mac = MAICJaxMAC(
+        scheme, {"agents": sequential_args.n_agents}, sequential_args
+    )
+    block_mac = MAICJaxMAC(scheme, {"agents": block_args.n_agents}, block_args)
+    sequential_learner = MAICJaxLearner(
+        sequential_mac, scheme, sequential_logger, sequential_args
+    )
+    block_learner = MAICJaxLearner(block_mac, scheme, block_logger, block_args)
+
+    for episode_num in range(3):
+        sequential_learner.train(batch, t_env=3, episode_num=episode_num)
+    block_learner.train_many([batch, batch, batch], t_env=3)
+
+    for left_tree, right_tree in (
+        (sequential_learner.params, block_learner.params),
+        (sequential_learner.batch_stats, block_learner.batch_stats),
+        (sequential_learner.target_params, block_learner.target_params),
+        (sequential_learner.target_batch_stats, block_learner.target_batch_stats),
+        (sequential_learner.opt_state, block_learner.opt_state),
+        (sequential_learner._rng_key, block_learner._rng_key),
+    ):
+        for left, right in zip(
+            jax.tree_util.tree_leaves(left_tree),
+            jax.tree_util.tree_leaves(right_tree),
+        ):
+            np.testing.assert_allclose(
+                np.asarray(left),
+                np.asarray(right),
+                rtol=1e-5,
+                atol=1e-6,
+            )
+
+    assert (
+        sequential_learner.last_target_update_t_env
+        == block_learner.last_target_update_t_env
+    )
+    assert sequential_learner.log_stats_t == block_learner.log_stats_t
+    assert sequential_logger.stats.keys() == block_logger.stats.keys()
+    for name in sequential_logger.stats:
+        np.testing.assert_allclose(
+            sequential_logger.stats[name][0],
+            block_logger.stats[name][0],
+            rtol=1e-5,
+            atol=1e-6,
+        )
+        assert sequential_logger.stats[name][1] == block_logger.stats[name][1]
+
+
 @pytest.mark.parametrize("n_agents", [5, 7])
 def test_jax_maic_learner_updates_for_exp58_team_sizes(n_agents):
     args = _args(n_agents=n_agents, n_actions=5)

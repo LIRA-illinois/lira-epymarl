@@ -64,6 +64,7 @@ from src.simulation.simulation_utils import (
     training_reward_stabilized,
     wandb_project_path,
 )
+from src.simulation.training_utils import train_replay_updates
 from src.simulation.unified_hierarchical_runner import (
     UnifiedHierarchicalSeedRunner as UnifiedSeedRunner,
 )
@@ -743,24 +744,14 @@ class Simulation(DependentSubtaskTrainingMixin):
 
             # Keep the learner update count proportional to collected episodes.
             n_updates = episode_batch.batch_size
-            for update_idx in range(n_updates):
-                if not self.buffer.can_sample(self.args.batch_size):
-                    break
-
-                episode_sample = self.buffer.sample(self.args.batch_size)
-
-                # Truncate batch to only filled timesteps
-                max_ep_t = episode_sample.max_t_filled()
-                episode_sample = episode_sample[:, :max_ep_t]
-
-                if episode_sample.device != self.args.device:
-                    episode_sample.to(self.args.device)
-
-                self.learner.train(
-                    episode_sample,
-                    self.runner.t_env,
-                    episode + update_idx,
-                )
+            train_replay_updates(
+                self.buffer,
+                self.learner,
+                self.args,
+                n_updates=n_updates,
+                t_env=self.runner.t_env,
+                episode_num=episode,
+            )
 
             # run evaluation episodes
             if self.runner.t_env - last_test_t >= self.args.test_interval:

@@ -81,6 +81,7 @@ from src.simulation.policy_artifacts import (
     save_shared_option_policy_weights_artifacts,
     write_option_policy_manifest,
 )
+from src.simulation.training_utils import train_replay_updates
 from src.utils.navigation_curriculum import (
     navigation_start_curriculum_schedule,
 )
@@ -2084,19 +2085,14 @@ class UnifiedHierarchicalSeedRunner:
                 episode_batch = result["batch"] if isinstance(result, dict) else result
                 buffer.insert_episode_batch(episode_batch)
 
-                for update_idx in range(episode_batch.batch_size):
-                    if not buffer.can_sample(candidate_args.batch_size):
-                        break
-                    episode_sample = buffer.sample(candidate_args.batch_size)
-                    max_t = episode_sample.max_t_filled()
-                    episode_sample = episode_sample[:, :max_t]
-                    if episode_sample.device != candidate_args.device:
-                        episode_sample.to(candidate_args.device)
-                    learner.train(
-                        episode_sample,
-                        candidate_runner.t_env,
-                        update_idx,
-                    )
+                train_replay_updates(
+                    buffer,
+                    learner,
+                    candidate_args,
+                    n_updates=episode_batch.batch_size,
+                    t_env=candidate_runner.t_env,
+                    episode_num=0,
+                )
 
                 if (
                     candidate_args.save_model

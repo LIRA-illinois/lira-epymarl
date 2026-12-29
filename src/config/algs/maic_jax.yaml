@@ -2,6 +2,10 @@
 name: "maic_jax"
 
 jax_compilation_cache_dir: "~/.cache/lira-epymarl/jax"
+# Set above 1 to experiment with blocks of sequential replay updates.
+jax_update_block_size: 1
+# Partially unroll recurrent learner scans to reduce per-timestep GPU overhead.
+jax_learner_scan_unroll: 8
 
 save_model: False
 save_model_interval: 1000000
