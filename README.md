@@ -529,11 +529,11 @@ to specify the team and project you wish to log to within your account, and set 
 
 We also support logging all stored models directly to W&B so you can download and inspect these from the W&B online dashboard. To do so, use the following config parameters:
 ```yaml
-wandb_save_model: True # Save models to W&B (only done if use_wandb is True and save_model is True)
-save_model: True # Save the models to disk
+wandb_save_model: True # Upload model artifacts to W&B (requires use_wandb=True)
+save_model: True # Save periodic learner checkpoints locally
 save_model_interval: 50000
 ```
-Note that models are only saved in general if `save_model=True` and to further log them to W&B you need to specify `use_wandb`, `wandb_team`, `wandb_project`, and `wandb_save_model=True`.
+`save_model=True` enables periodic learner checkpoints. Uploading those checkpoints requires `use_wandb=True` and `wandb_save_model=True`. Unified hierarchical runs also upload their final policy weights and calibration bundle when W&B model saving is enabled.
 
 # Saving and loading learnt models
 

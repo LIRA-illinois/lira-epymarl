@@ -12,6 +12,7 @@ from src.envs.basic_gymnasium_wrappers import HLMDPEnvWrapper
 from src.modules.agents.ilp_model import ILPModel, InfeasiblePolicyError
 from src.simulation.context_utils import (
     aggregate_eval_context_rows,
+    plot_high_level_policy_by_pg,
     plot_success_vs_cost_frontier,
 )
 from src.simulation.run import Simulation
@@ -427,10 +428,7 @@ def test_success_vs_cost_frontier_hides_policies_below_requested_success(
     assert saved.loc[1, "ours_outcome"] == "N/A (infeasible)"
     assert pd.isna(saved.loc[1, "task_greedy_cost"])
     assert saved.loc[1, "comms_greedy_cost"] == 0.3
-    assert any(
-        text.get_text() == "N/A"
-        for text in figures[0].axes[0].texts
-    )
+    assert any(text.get_text() == "N/A" for text in figures[0].axes[0].texts)
 
     no_feasible_frontier = pd.DataFrame.from_records(
         [
@@ -460,6 +458,92 @@ def test_success_vs_cost_frontier_hides_policies_below_requested_success(
     assert empty_axis.get_xlim()[1] > 0.4
     assert empty_axis.get_ylim() == (0.0, 1.0)
     assert sum(text.get_text() == "N/A" for text in empty_axis.texts) >= 2
+
+
+def test_high_level_policy_plot_shows_route_flow_across_targets(tmp_path):
+    policy_data = pd.DataFrame.from_records(
+        [
+            {
+                "pg": pg,
+                "context_id": "unified",
+                "state": 0,
+                "next_state": next_state,
+                "occupancy": occupancy,
+            }
+            for pg, route_flows in (
+                (0.1, {1: 0.8, 3: 0.2}),
+                (0.9, {1: 0.2, 3: 0.8}),
+            )
+            for next_state, occupancy in route_flows.items()
+        ]
+    )
+
+    paths = plot_high_level_policy_by_pg(
+        policy_data,
+        str(tmp_path),
+        pg_values=[0.1, 0.5, 0.9],
+    )
+
+    assert len(paths) == 3
+    assert (tmp_path / "policy_edge_flows_unified.png").is_file()
+    assert (tmp_path / "policy_edge_flows_unified.pdf").is_file()
+    saved = pd.read_csv(tmp_path / "policy_edge_flows.csv")
+    route_flows = saved.loc[saved["state"] == 0].pivot(
+        index="pg",
+        columns="next_state",
+        values="occupancy",
+    )
+    assert np.isclose(route_flows.loc[0.1, 1], 0.8)
+    assert np.isclose(route_flows.loc[0.9, 1], 0.2)
+    assert np.isclose(route_flows.loc[0.1, 3], 0.2)
+    assert np.isclose(route_flows.loc[0.9, 3], 0.8)
+
+
+def test_success_vs_cost_frontier_plots_seed_sd_and_counts(tmp_path, monkeypatch):
+    figures = []
+    original_subplots = plt.subplots
+
+    def capture_subplots(*args, **kwargs):
+        figure, axes = original_subplots(*args, **kwargs)
+        figures.append(figure)
+        return figure, axes
+
+    monkeypatch.setattr(
+        "src.simulation.context_utils.plt.subplots",
+        capture_subplots,
+    )
+    frontier = pd.DataFrame.from_records(
+        [
+            {
+                "pg": 0.1,
+                "ours_cost": 0.3,
+                "ours_cost_sd": 0.04,
+                "ours_cost_n": 3,
+                "baseline_cost": 0.8,
+                "baseline_cost_sd": 0.1,
+                "baseline_cost_n": 2,
+                "empirical_goal_probability": 0.17,
+                "task_greedy_cost": 0.9,
+                "task_greedy_cost_sd": 0.2,
+                "task_greedy_cost_n": 2,
+                "task_greedy_success": 0.6,
+                "comms_greedy_cost": 0.4,
+                "comms_greedy_cost_sd": 0.05,
+                "comms_greedy_cost_n": 0,
+                "comms_greedy_success": np.nan,
+            }
+        ]
+    )
+
+    plot_success_vs_cost_frontier(frontier, str(tmp_path), epsilon_p=0.05)
+
+    axis = figures[0].axes[0]
+    texts = [text.get_text() for text in axis.texts]
+    assert "n=3" in texts
+    assert "n=2" in texts
+    assert "N/A" in texts
+    assert len(axis.containers) == 4
+    assert axis.get_xlabel() == "Target Success Prob., $p_g$"
 
 
 def test_training_evaluation_metrics_are_logged_per_context():

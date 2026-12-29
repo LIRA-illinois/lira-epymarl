@@ -799,10 +799,120 @@ def plot_pg_iteration_verification(
     return [png_path, pdf_path, csv_path]
 
 
+def plot_high_level_policy_by_pg(
+    data: pd.DataFrame,
+    output_dir: str,
+    *,
+    pg_values: Sequence[float] | None = None,
+) -> list[str]:
+    """Plot high-level task-edge probability flow across success targets."""
+    required = {"pg", "context_id", "state", "next_state", "occupancy"}
+    missing = required - set(data.columns)
+    if missing:
+        raise ValueError(
+            "High-level policy data is missing required columns: "
+            f"{sorted(missing)}."
+        )
+    if data.empty:
+        return []
+
+    makedirs(output_dir, exist_ok=True)
+    policy_data = data.copy()
+    policy_data["pg"] = pd.to_numeric(policy_data["pg"], errors="coerce")
+    policy_data["state"] = pd.to_numeric(policy_data["state"], errors="coerce")
+    policy_data["next_state"] = pd.to_numeric(
+        policy_data["next_state"],
+        errors="coerce",
+    )
+    policy_data["occupancy"] = pd.to_numeric(
+        policy_data["occupancy"],
+        errors="coerce",
+    )
+    numeric_columns = ["pg", "state", "next_state", "occupancy"]
+    if not np.isfinite(policy_data[numeric_columns].to_numpy(dtype=float)).all():
+        raise ValueError("High-level policy data contains non-finite values.")
+    policy_data = policy_data.sort_values(
+        ["context_id", "pg", "state", "next_state"]
+    )
+    csv_path = join(output_dir, "policy_edge_flows.csv")
+    policy_data.to_csv(csv_path, index=False)
+
+    targets = sorted(
+        {
+            float(value)
+            for value in (
+                pg_values
+                if pg_values is not None
+                else policy_data["pg"].unique()
+            )
+        }
+    )
+    image_paths = [csv_path]
+    contexts = sorted(policy_data["context_id"].astype(str).unique())
+    for context_index, context_id in enumerate(contexts):
+        context_data = policy_data[
+            policy_data["context_id"].astype(str) == context_id
+        ]
+        edges = sorted(
+            {
+                (int(row.state), int(row.next_state))
+                for row in context_data.itertuples()
+            }
+        )
+        figure, axis = plt.subplots(figsize=(7.2, 4.8))
+        for state, next_state in edges:
+            edge_data = context_data.loc[
+                (context_data["state"] == state)
+                & (context_data["next_state"] == next_state)
+            ]
+            flow_by_target = edge_data.groupby("pg")["occupancy"].mean()
+            flow = flow_by_target.reindex(targets)
+            axis.plot(
+                targets,
+                flow.to_numpy(dtype=float),
+                marker="o",
+                linewidth=2,
+                label=f"{state}->{next_state}",
+            )
+
+        axis.set_xticks(targets)
+        axis.set_ylim(-0.05, 1.05)
+        axis.set_xlabel("Target success probability, $p_g$")
+        axis.set_ylabel("Probability flow on task edge")
+        axis.set_title(f"High-level task policy ({context_id})")
+        axis.grid(True)
+        axis.legend(title="Task edge", ncol=2)
+        figure.tight_layout()
+
+        context_token = (
+            context_id.replace("/", "_")
+            .replace("\\", "_")
+            .replace(" ", "_")
+        )
+        if not context_token:
+            context_token = f"context_{context_index}"
+        png_path = join(
+            output_dir,
+            f"policy_edge_flows_{context_token}.png",
+        )
+        pdf_path = join(
+            output_dir,
+            f"policy_edge_flows_{context_token}.pdf",
+        )
+        figure.savefig(png_path, dpi=500)
+        figure.savefig(pdf_path)
+        plt.close(figure)
+        image_paths.extend([png_path, pdf_path])
+    return image_paths
+
+
 def plot_success_vs_cost_frontier(
     data: pd.DataFrame,
     output_dir: str,
     epsilon_p: float = 0.0,
+    *,
+    x_label: str = "Target Success Prob., $p_g$",
+    y_label: str = "Communication Cost",
 ) -> list[str]:
     """Plot mission-success versus normalized communication cost."""
     required = {
@@ -851,48 +961,82 @@ def plot_success_vs_cost_frontier(
     image_paths = []
 
     figure, axis = plt.subplots(figsize=(6.4, 4.8))
-    axis.plot(
-        frontier["pg"],
-        frontier["baseline_cost"],
-        marker="o",
+
+    def plot_series(
+        label: str,
+        cost_column: str,
+        color: str,
+        marker: str,
+        *,
+        markersize: int = 7,
+        alpha: float = 0.9,
+        linestyle: str = "-",
+    ) -> None:
+        if cost_column not in frontier:
+            return
+        sd_column = f"{cost_column}_sd"
+        yerr = None
+        if sd_column in frontier:
+            yerr = pd.to_numeric(frontier[sd_column], errors="coerce").fillna(0.0)
+        axis.errorbar(
+            frontier["pg"],
+            frontier[cost_column],
+            yerr=yerr,
+            marker=marker,
+            markersize=markersize,
+            color=color,
+            linewidth=2,
+            alpha=alpha,
+            linestyle=linestyle,
+            capsize=3 if yerr is not None else 0,
+            label=label,
+        )
+        count_column = f"{cost_column}_n"
+        if count_column not in frontier:
+            return
+        text_offset = {
+            "Fixed Comms. Baseline": (0, 8),
+            "Ours": (-16, 8),
+            "Task Greedy": (0, 8),
+            "Comms Greedy": (16, -14),
+        }.get(label, (0, 8))
+        for pg, cost, count in zip(
+            frontier["pg"],
+            frontier[cost_column],
+            frontier[count_column],
+            strict=True,
+        ):
+            if pd.isna(cost) or pd.isna(count):
+                continue
+            axis.annotate(
+                f"n={int(count)}",
+                (float(pg), float(cost)),
+                xytext=text_offset,
+                textcoords="offset points",
+                ha="center",
+                va="top" if text_offset[1] < 0 else "bottom",
+                color=color,
+                fontsize=7,
+            )
+
+    plot_series(
+        "Fixed Comms. Baseline",
+        "baseline_cost",
+        "darkorange",
+        "o",
         markersize=8,
-        color="darkorange",
-        linewidth=2,
         alpha=0.85,
-        label="Fixed Comms. Baseline",
+        linestyle="--",
     )
-    axis.plot(
-        frontier["pg"],
-        frontier["ours_cost"],
-        marker="^",
-        markersize=7,
-        color="black",
-        linewidth=2,
-        alpha=0.9,
-        label="Ours",
+    plot_series("Ours", "ours_cost", "black", "^")
+    plot_series("Task Greedy", "task_greedy_cost", "tab:blue", "s")
+    plot_series(
+        "Comms Greedy",
+        "comms_greedy_cost",
+        "tab:green",
+        "D",
+        linestyle=":",
     )
-    if "task_greedy_cost" in frontier:
-        axis.plot(
-            frontier["pg"],
-            frontier["task_greedy_cost"],
-            marker="s",
-            markersize=7,
-            color="tab:blue",
-            linewidth=2,
-            alpha=0.9,
-            label="Task Greedy",
-        )
-    if "comms_greedy_cost" in frontier:
-        axis.plot(
-            frontier["pg"],
-            frontier["comms_greedy_cost"],
-            marker="D",
-            markersize=7,
-            color="tab:green",
-            linewidth=2,
-            alpha=0.9,
-            label="Comms Greedy",
-        )
     pg_values = pd.to_numeric(frontier["pg"], errors="coerce").dropna()
     if not pg_values.empty:
         pg_min = float(pg_values.min())
@@ -939,14 +1083,14 @@ def plot_success_vs_cost_frontier(
                     "pad": 0.5,
                 },
             )
-    axis.set_xlabel("Mission Success Prob., $p_c$")
-    axis.set_ylabel("Communication Cost")
+    axis.set_xlabel(x_label)
+    axis.set_ylabel(y_label)
     axis.grid(True)
     axis.legend()
     figure.text(
         0.5,
         0.035,
-        "N/A marks unavailable policies; text color identifies the series.",
+        "N/A marks unavailable policies; n labels count contributing seeds.",
         ha="center",
         fontsize=8,
     )

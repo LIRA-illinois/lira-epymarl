@@ -29,6 +29,7 @@ from src.simulation.build import build_sim
 from src.simulation.context_utils import (
     aggregate_eval_context_rows,
     plot_context_evaluation,
+    plot_high_level_policy_by_pg,
     plot_mixed_initial_distributions,
     plot_pg_iteration_verification,
     plot_success_vs_cost_frontier,
@@ -141,6 +142,7 @@ def _train_per_comms_level_policy_worker(payload: dict) -> dict:
             msg_budget_per_agent=float(payload["capacity"]),
             metric_suffix=_comms_level_wandb_suffix(payload["capacity"]),
             local_log_dir=budget_root,
+            wandb_save_model=bool(worker_config.get("wandb_save_model", False)),
         )
         policy_runner = UnifiedHierarchicalSeedRunner(simulation)
         calibration_rows, _ = policy_runner.train_shared_conditional_policy(
@@ -1834,7 +1836,7 @@ class UnifiedHierarchicalSeedRunner:
             candidate_args.batch_size = 32
         candidate_args.env_args["seed"] = policy_seed
         candidate_args.seed = policy_seed
-        candidate_args.save_model = False
+        candidate_args.save_model = bool(getattr(self.args, "save_model", False))
         candidate_args.unique_policy_per_msg_budget = unique_policy_per_msg_budget
         candidate_args.condition_on_msg_budget = condition_on_msg_budget
         candidate_args.condition_on_subtask = True
@@ -1887,6 +1889,10 @@ class UnifiedHierarchicalSeedRunner:
             test_interval = int(getattr(candidate_args, "test_interval", 0) or 0)
             next_test_t = test_interval if test_interval > 0 else None
             last_training_eval_t = None
+            model_save_time = 0
+            model_save_interval = int(
+                getattr(candidate_args, "save_model_interval", 0) or 0
+            )
 
             def flush_training_context_samples(checkpoint_t: int) -> None:
                 nonlocal context_window_start_t
@@ -2091,6 +2097,21 @@ class UnifiedHierarchicalSeedRunner:
                         candidate_runner.t_env,
                         update_idx,
                     )
+
+                if (
+                    candidate_args.save_model
+                    and candidate_runner.t_env - model_save_time >= model_save_interval
+                ):
+                    simulation_args = self.simulation.args
+                    simulation_runner = self.simulation.runner
+                    self.simulation.args = candidate_args
+                    self.simulation.runner = candidate_runner
+                    try:
+                        self.simulation.save()
+                    finally:
+                        self.simulation.args = simulation_args
+                        self.simulation.runner = simulation_runner
+                    model_save_time = candidate_runner.t_env
 
                 if next_test_t is not None and candidate_runner.t_env >= next_test_t:
                     evaluate_training_checkpoint()
@@ -3159,6 +3180,7 @@ class UnifiedHierarchicalSeedRunner:
             frontier_rows = []
             real_iteration_rows = []
             mixed_distribution_rows = []
+            policy_edge_flow_rows = []
             if hierarchical_config.low_level_mode == LowLevelMode.EVALUATION_ONLY:
                 if (
                     hierarchical_config.low_level_policy_strategy
@@ -3271,6 +3293,26 @@ class UnifiedHierarchicalSeedRunner:
                     selected = result.selected_candidate
                     if selected is not None:
                         selected_candidates[(pg, context_id)] = selected
+                        if (
+                            selected.task_policy is not None
+                            and not selected.task_policy.empty
+                        ):
+                            for policy_row in selected.task_policy.to_dict(
+                                orient="records"
+                            ):
+                                policy_edge_flow_rows.append(
+                                    {
+                                        "seed": policy_seed,
+                                        "pg": float(pg),
+                                        "context_id": context_id,
+                                        "state": int(policy_row["state"]),
+                                        "next_state": int(policy_row["next_state"]),
+                                        "occupancy": float(policy_row["occupancy"]),
+                                        "action_probability": float(
+                                            policy_row["action_probability"]
+                                        ),
+                                    }
+                                )
                     baseline_cost = float("nan")
                     for fixed_capacity in capacities:
                         task_action_probabilities = {}
@@ -3398,6 +3440,29 @@ class UnifiedHierarchicalSeedRunner:
                     getattr(self.runner, "t_env", 0),
                 )
             )
+            policy_edge_flow_df = pd.DataFrame.from_records(policy_edge_flow_rows)
+            if not policy_edge_flow_df.empty:
+                policy_paths = plot_high_level_policy_by_pg(
+                    policy_edge_flow_df,
+                    join(
+                        artifact_root,
+                        f"seed_{policy_seed}",
+                        "high_level",
+                    ),
+                    pg_values=hierarchical_config.pg_values,
+                )
+                _log_wandb_table(
+                    self.logger,
+                    f"high_level_tables/policy_edge_flows/seed_{policy_seed}",
+                    policy_edge_flow_df,
+                    t_env,
+                )
+                _log_wandb_plot_paths(
+                    self.logger,
+                    policy_paths,
+                    t_env,
+                    f"high_level_figs/seed_{policy_seed}/policy_edge_flows",
+                )
             _log_wandb_table(
                 self.logger,
                 "high_level_tables/pg_frontier",
@@ -3624,6 +3689,21 @@ class UnifiedHierarchicalSeedRunner:
             encoding="utf-8",
         ) as summary_file:
             json.dump(summary, summary_file, indent=2)
+        if getattr(self.args, "use_wandb", False) and getattr(
+            self.args, "wandb_save_model", False
+        ):
+            self.logger.log_directory_artifact(
+                artifact_root,
+                name="hierarchical-policy",
+                artifact_type="model",
+                metadata={
+                    "seed": int(self.args.seed),
+                    "low_level_policy_strategy": (
+                        hierarchical_config.low_level_policy_strategy.value
+                    ),
+                    "pg_values": list(hierarchical_config.pg_values),
+                },
+            )
         self.logger.info(
             f"Unified seed runner completed; wrote results to {artifact_root}",
             log_header=True,

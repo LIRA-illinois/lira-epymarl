@@ -49,8 +49,8 @@ wandb_team: "" # W&B team name
 wandb_project: "" # W&B project name
 wandb_group: "" # W&B group name for a run
 wandb_mode: "online" # W&B mode (online/offline)
-wandb_save_model: False # Save models to W&B (only done if use_wandb is True and save_model is True)
-save_model: False # Save the models to disk
+wandb_save_model: False # Upload model artifacts to W&B when use_wandb is enabled
+save_model: False # Save periodic learner checkpoints locally
 save_model_interval: 50000 # Save models after this many timesteps
 checkpoint_path: "" # Load a checkpoint from this path
 evaluate: False # Evaluate model for test_nepisode episodes and quit (no training)

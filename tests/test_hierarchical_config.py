@@ -1127,20 +1127,47 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
         t_max=1200,
         seed=101,
         local_results_path=str(tmp_path),
+        save_model=True,
+        save_model_interval=500,
+        use_wandb=True,
+        wandb_save_model=True,
     )
     simulation.runner = _Runner()
     logged_table_keys = []
     logged_tables = {}
+    uploaded_model_artifacts = []
+    saved_model_contexts = []
 
     def capture_table(key, value, t):
         del t
         logged_table_keys.append(key)
         logged_tables[key] = value.copy()
 
+    def capture_model_artifact(*args, **kwargs):
+        if not synthesis_failure:
+            assert (
+                tmp_path
+                / "seed_101"
+                / "context_unified"
+                / "pg_0.60"
+                / "task_policy.csv"
+            ).is_file()
+            assert (
+                tmp_path / "seed_101" / "high_level" / "policy_edge_flows_unified.png"
+            ).is_file()
+        uploaded_model_artifacts.append((args, kwargs))
+
     simulation.logger = SimpleNamespace(
         info=lambda *args, **kwargs: None,
         log_table=capture_table,
+        log_directory_artifact=capture_model_artifact,
     )
+    original_args = simulation.args
+
+    def capture_candidate_save():
+        saved_model_contexts.append((simulation.args, int(simulation.runner.t_env)))
+
+    simulation.save = capture_candidate_save
 
     class _Buffer:
         def insert_episode_batch(self, batch):
@@ -1277,6 +1304,15 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
     summary = runner.run_real_seed(config, str(tmp_path))
 
     assert candidate_calls == []
+    assert [t_env for _, t_env in saved_model_contexts] == [500, 1000]
+    assert all(args.save_model for args, _ in saved_model_contexts)
+    assert simulation.args is original_args
+    assert len(uploaded_model_artifacts) == 1
+    artifact_args, artifact_kwargs = uploaded_model_artifacts[0]
+    assert artifact_args == (str(tmp_path),)
+    assert artifact_kwargs["name"] == "hierarchical-policy"
+    assert artifact_kwargs["artifact_type"] == "model"
+    assert artifact_kwargs["metadata"]["seed"] == 101
     assert training_plot_info == [""]
     assert summary["status"] == "real_seed_runner_completed"
     assert (tmp_path / "unified_seed_summary.json").is_file()
@@ -1340,6 +1376,10 @@ def test_real_unified_seed_runner_trains_freezes_calibrates_and_synthesizes(
             / "pg_0.60"
             / "candidate_manifest.json"
         ).is_file()
+        assert (
+            tmp_path / "seed_101" / "high_level" / "policy_edge_flows.csv"
+        ).is_file()
+        assert "high_level_tables/policy_edge_flows/seed_101" in logged_table_keys
 
 
 def test_load_frozen_shared_policy_reuses_calibration_and_weights(
@@ -1915,9 +1955,11 @@ def test_fixed_budget_training_runs_use_isolated_replay_buffers(
     seed = 1701
     buffers = []
     candidate_runners = []
+    candidate_args_seen = []
 
     def build_sim(candidate_args, logger):
         del logger
+        candidate_args_seen.append(candidate_args)
         capacity = float(candidate_args.msg_budget_per_agent[0])
         buffer = _ReplayBuffer(capacity)
         candidate_runner = _Runner(capacity)
@@ -1961,6 +2003,8 @@ def test_fixed_budget_training_runs_use_isolated_replay_buffers(
         t_max=0,
         device="cpu",
         msg_budget_per_agent=[0, 1],
+        save_model=True,
+        wandb_save_model=True,
     )
     original_runner = SimpleNamespace(t_env=0)
     original_buffer = object()
@@ -1992,6 +2036,10 @@ def test_fixed_budget_training_runs_use_isolated_replay_buffers(
         assert simulation.runner is original_runner
 
     assert len(buffers) == 2
+    assert all(candidate_args.save_model for candidate_args in candidate_args_seen)
+    assert all(
+        candidate_args.wandb_save_model for candidate_args in candidate_args_seen
+    )
     assert buffers[0] is not buffers[1]
     for expected_capacity, buffer, candidate_runner in zip(
         (0.0, 1.0),

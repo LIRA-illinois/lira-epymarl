@@ -34,11 +34,44 @@ def _wandb_metric_key(key: str, suffix: str = "") -> str:
     return f"metrics/{key}{suffix}"
 
 
+def _upload_directory_artifact(
+    run,
+    save_path: str,
+    *,
+    name: str,
+    artifact_type: str,
+    metadata: dict | None = None,
+) -> None:
+    root = Path(save_path)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Model artifact directory does not exist: {root}")
+    files = sorted(path for path in root.rglob("*") if path.is_file())
+    if not files:
+        raise ValueError(f"Model artifact directory is empty: {root}")
+
+    artifact = wandb.Artifact(
+        name=name,
+        type=artifact_type,
+        metadata=dict(metadata or {}),
+    )
+    for path in files:
+        artifact.add_file(
+            str(path),
+            name=path.relative_to(root).as_posix(),
+        )
+
+    future = run.log_artifact(artifact)
+    wait = getattr(future, "wait", None)
+    if callable(wait):
+        wait()
+
+
 class MainLogger:
     def __init__(self, console_logger, config, args) -> None:
         self.console_logger = console_logger
 
         self.use_wandb = False
+        self.wandb_save_model = bool(getattr(args, "wandb_save_model", False))
 
         # deprecated, use wandb
         # self.use_tb = False
@@ -286,23 +319,33 @@ class MainLogger:
         if self.use_wandb:
             self.wandb.log({f"{key}{self.log_suffix}": table})
 
+    def log_directory_artifact(
+        self,
+        save_path: str,
+        *,
+        name: str,
+        artifact_type: str,
+        metadata: dict | None = None,
+    ) -> None:
+        """Log a model directory to W&B while preserving its relative paths."""
+        if not self.use_wandb or not self.wandb_save_model:
+            return
+        _upload_directory_artifact(
+            self.wandb,
+            save_path,
+            name=name,
+            artifact_type=artifact_type,
+            metadata=metadata,
+        )
+
     def log_agent(self, save_path: str, t: int) -> None:
-        """logs agent models to a wandb run as an artifact"""
-        if self.use_wandb:
-            # include environment timestep as metadata for the logged agent files
-            artifact_name = "agent"
-            metadata = {f"{self.step_metric}": t}
-
-            # log agent models as a wandb artifact so we can attach metadata
-            artifact = wandb.Artifact(
-                name=artifact_name, type=artifact_name, metadata=metadata
-            )
-            # add the model files
-            for root, _, files in os.walk(save_path):
-                for f in files:
-                    artifact.add_file(join(root, f), name=f)
-
-            self.wandb.log_artifact(artifact)
+        """Log a periodic agent checkpoint to W&B when model uploads are enabled."""
+        self.log_directory_artifact(
+            save_path,
+            name="agent",
+            artifact_type="agent",
+            metadata={self.step_metric: int(t)},
+        )
 
     def print_recent_stats(self) -> None:
         log_str = "Recent Stats | t_env: {:>10} | Episode: {:>8}\n".format(
@@ -366,6 +409,7 @@ class LocalLogger:
         *,
         metric_suffix: str = "",
         local_log_dir: str | None = None,
+        wandb_save_model: bool = False,
     ) -> None:
         self.dir = dir
         os.makedirs(self.dir, exist_ok=True)
@@ -373,6 +417,7 @@ class LocalLogger:
         self.log_suffix = ""
         self.metric_suffix = metric_suffix
         self.data_tables: dict = {}
+        self.wandb_save_model = bool(wandb_save_model)
         self._last_epsilon = None
         self._last_epsilon_t_env = None
         self.wandb = None
@@ -467,6 +512,34 @@ class LocalLogger:
         self.data_tables[key] = table
         if self.wandb is not None:
             self.wandb.log({f"{key}{self.log_suffix}": table})
+
+    def log_directory_artifact(
+        self,
+        save_path: str,
+        *,
+        name: str,
+        artifact_type: str,
+        metadata: dict | None = None,
+    ) -> None:
+        """Log a model directory to a shared W&B run when enabled."""
+        if self.wandb is None or not self.wandb_save_model:
+            return
+        _upload_directory_artifact(
+            self.wandb,
+            save_path,
+            name=name,
+            artifact_type=artifact_type,
+            metadata=metadata,
+        )
+
+    def log_agent(self, save_path: str, t: int) -> None:
+        """Log a periodic agent checkpoint to a shared W&B run when enabled."""
+        self.log_directory_artifact(
+            save_path,
+            name="agent",
+            artifact_type="agent",
+            metadata={self.step_metric: int(t)},
+        )
 
     def log_videos(
         self,

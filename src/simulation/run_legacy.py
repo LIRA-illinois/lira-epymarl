@@ -1755,15 +1755,14 @@ class Simulation(DependentSubtaskTrainingMixin):
         # use appropriate filenames to do critics, optimizer states
         self.learner.save_models(save_path)
 
-        if self.args.use_wandb:
+        if getattr(self.args, "wandb_save_model", False):
             self.logger.log_agent(
                 save_path=save_path,
                 t=self.runner.t_env,
             )
 
-        # models are saved locally and on the wandb server
-        # as wandb artifacts and can be accessed with the wandb API
-        if self.args.delete_local_models:
+        # Requested W&B uploads complete before optional local cleanup.
+        if getattr(self.args, "delete_local_models", False):
             rmtree(model_dir, ignore_errors=True)
 
     def _load_experiment_table_artifact(
