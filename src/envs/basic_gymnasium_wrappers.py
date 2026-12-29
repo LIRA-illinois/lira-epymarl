@@ -353,7 +353,12 @@ class BasicGymnasiumWrapper(gym.Wrapper):
 
 
 class HLMDPEnvWrapper(gym.Wrapper):
-    def __init__(self, env_args: dict, hl_env_args: Optional[dict] = None) -> None:
+    def __init__(
+        self,
+        env_args: dict,
+        hl_env_args: Optional[dict] = None,
+        low_level_wrapper: type[BasicGymnasiumWrapper] = BasicGymnasiumWrapper,
+    ) -> None:
         # if hl_env_args is not None:
         #     self.task_type: Literal["atomic", "composed"] = hl_env_args.pop("task_type")
         self.num_rooms: int = env_args.pop("num_rooms", 2)
@@ -375,6 +380,7 @@ class HLMDPEnvWrapper(gym.Wrapper):
             with open(navigation_config_path) as config_file:
                 navigation_config = yaml.safe_load(config_file) or {}
             env_args["navigation_tasks"] = navigation_config.get("tasks", [])
+            env_args["navigation_config"] = navigation_config_path
 
         mdp_config = navigation_config.get("mdp", navigation_config)
         transitions = [
@@ -383,7 +389,7 @@ class HLMDPEnvWrapper(gym.Wrapper):
         ] or None
 
         # low-level environment
-        self.env = BasicGymnasiumWrapper(
+        self.env = low_level_wrapper(
             env_args=env_args,
             navigation_config=navigation_config,
         )

@@ -1,16 +1,14 @@
-from .q_learner import QLearner
-from .coma_learner import COMALearner
-from .qtran_learner import QLearner as QTranLearner
 from .actor_critic_learner import ActorCriticLearner
-from .actor_critic_pac_learner import PACActorCriticLearner
 from .actor_critic_pac_dcg_learner import PACDCGLearner
+from .actor_critic_pac_learner import PACActorCriticLearner
+from .coma_learner import COMALearner
+from .drreinforcer_learner import DrReinforceRLearner
+from .lica_learner import LICALearner
 from .maddpg_learner import MADDPGLearner
 from .maic_learner import MAICLearner
 from .ppo_learner import PPOLearner
-# Additional learners
-from .drreinforcer_learner import DrReinforceRLearner
-from .lica_learner import LICALearner
-
+from .q_learner import QLearner
+from .qtran_learner import QLearner as QTranLearner
 
 REGISTRY = {}
 REGISTRY["q_learner"] = QLearner
@@ -25,3 +23,16 @@ REGISTRY["pac_dcg_learner"] = PACDCGLearner
 # Additional learners
 REGISTRY["drreinforcer_learner"] = DrReinforceRLearner
 REGISTRY["lica_learner"] = LICALearner
+
+
+def _build_maic_jax_learner(*args, **kwargs):
+    try:
+        from .maic_jax_learner import MAICJaxLearner
+    except ImportError as error:
+        raise ImportError(
+            "The JAX MAIC learner requires requirements-jax.txt."
+        ) from error
+    return MAICJaxLearner(*args, **kwargs)
+
+
+REGISTRY["maic_jax_learner"] = _build_maic_jax_learner

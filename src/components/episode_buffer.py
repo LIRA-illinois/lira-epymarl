@@ -6,6 +6,8 @@ from types import SimpleNamespace as SN
 import numpy as np
 import torch as th
 
+from src.components.transforms import OneHot
+
 
 class EpisodeBatch:
     def __init__(
@@ -117,12 +119,14 @@ class EpisodeBatch:
         for k, v in data.items():
             if k in self.data.transition_data:
                 target = self.data.transition_data
+                index_items = tuple(slices)
                 if mark_filled:
                     target["filled"][slices] = 1
                     mark_filled = False
                 _slices = slices
             elif k in self.data.episode_data:
                 target = self.data.episode_data
+                index_items = (slices[0],)
                 _slices = slices[0]
             else:
                 raise KeyError("{} not found in transition or episode data".format(k))
@@ -132,23 +136,83 @@ class EpisodeBatch:
                 v = np.asarray(v)
             v = th.as_tensor(v, dtype=dtype, device=self.device)
 
-            self._check_safe_view(v, target[k][_slices])
-            target[k][_slices] = v.view_as(target[k][_slices])
+            destination_shape = self._indexed_shape(target[k].shape, index_items)
+            preprocessing = self.preprocess.get(k)
+            processed_shape = None
+            if preprocessing is not None:
+                new_k, _ = preprocessing
+                processed_shape = self._indexed_shape(
+                    target[new_k].shape,
+                    index_items,
+                )
 
-            if k in self.preprocess:
-                new_k = self.preprocess[k][0]
-                v = target[k][_slices]
-                for transform in self.preprocess[k][1]:
-                    v = transform.transform(v)
-                target[new_k][_slices] = v.view_as(target[new_k][_slices])
+            if destination_shape is None or (
+                preprocessing is not None and processed_shape is None
+            ):
+                destination = target[k][_slices]
+                self._check_safe_view(v, destination.shape)
+                v = v.view_as(destination)
+                target[k][_slices] = v
 
-    def _check_safe_view(self, v, dest):
+                if preprocessing is not None:
+                    new_k, transforms = preprocessing
+                    v = target[k][_slices]
+                    for transform in transforms:
+                        v = transform.transform(v)
+                    processed_destination = target[new_k][_slices]
+                    target[new_k][_slices] = v.view_as(processed_destination)
+                continue
+
+            self._check_safe_view(v, destination_shape)
+            v = v.view(destination_shape)
+            target[k][_slices] = v
+
+            if preprocessing is not None:
+                new_k, transforms = preprocessing
+                assert processed_shape is not None
+                transform_input = v
+                if not all(
+                    isinstance(transform, OneHot) for transform in transforms
+                ) or (not self._indices_are_unique(index_items)):
+                    transform_input = target[k][_slices]
+                for transform in transforms:
+                    transform_input = transform.transform(transform_input)
+                target[new_k][_slices] = transform_input.view(processed_shape)
+
+    @staticmethod
+    def _indexed_shape(shape, indices):
+        if len(indices) > len(shape):
+            return None
+
+        selected_shape = []
+        for size, index in zip(shape, indices):
+            if isinstance(index, slice):
+                selected_shape.append(len(range(*index.indices(size))))
+            elif isinstance(index, list) and all(
+                isinstance(item, (int, np.integer))
+                and not isinstance(item, (bool, np.bool_))
+                for item in index
+            ):
+                selected_shape.append(len(index))
+            else:
+                return None
+
+        return tuple(selected_shape) + tuple(shape[len(indices) :])
+
+    @staticmethod
+    def _indices_are_unique(indices):
+        return all(
+            not isinstance(index, list) or len(index) == len(set(index))
+            for index in indices
+        )
+
+    def _check_safe_view(self, v, dest_shape):
         idx = len(v.shape) - 1
-        for s in dest.shape[::-1]:
+        for s in dest_shape[::-1]:
             if v.shape[idx] != s:
                 if s != 1:
                     raise ValueError(
-                        "Unsafe reshape of {} to {}".format(v.shape, dest.shape)
+                        "Unsafe reshape of {} to {}".format(v.shape, dest_shape)
                     )
             else:
                 idx -= 1

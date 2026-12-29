@@ -1,8 +1,10 @@
 import json
 from concurrent.futures import Future
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 import torch
 import yaml
 
@@ -26,8 +28,16 @@ class _InlineExecutor:
         return future
 
 
+@pytest.mark.parametrize(
+    ("algorithm_config", "runner"),
+    [
+        ("maic", "episode"),
+        ("maic_jax", "episode"),
+        ("maic_jax", "jax_vmap"),
+    ],
+)
 def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
-    tmp_path, monkeypatch
+    algorithm_config, runner, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(torch, "compile", lambda model, **_kwargs: model)
     from src.main import experiment_main, get_run_config
@@ -106,13 +116,17 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
     )
 
     config = get_run_config(
-        ["src/main.py", "--config=maic", "--env-config=team-nav-v0"]
+        [
+            "src/main.py",
+            f"--config={algorithm_config}",
+            "--env-config=team-nav-v0",
+        ]
     )
     config.update(
         {
             "seed": seed,
             "use_wandb": False,
-            "runner": "episode",
+            "runner": runner,
             "batch_size_run": 1,
             "batch_size": 1,
             "buffer_size": 8,
@@ -140,12 +154,26 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             },
         }
     )
+    env_navigation_config = navigation_config
+    map_name = None
+    if runner == "jax_vmap":
+        env_navigation_config = (
+            Path(__file__).parents[1]
+            / "submodules"
+            / "gym-multigrid"
+            / "gym_multigrid"
+            / "envs"
+            / "maps"
+            / "team_navigation"
+            / "navigation_two_hallway_merge_3_agents_wide.yaml"
+        )
+        map_name = "2h_merge_project_goal_wide"
     config["env_args"].update(
         {
             "key": "team-nav-v0",
             "hierarchical": True,
-            "navigation_config": str(navigation_config),
-            "map_name": None,
+            "navigation_config": str(env_navigation_config),
+            "map_name": map_name,
             "n_agents": 3,
             "n_agents_delay": 1,
             "team_delay_prob": 0.5,
@@ -162,6 +190,10 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             },
         }
     )
+    if runner == "jax_vmap":
+        config["env_args"]["reward_config"] = {
+            "simultaneous_goal_reward_type": "per_step_arrival_group_size"
+        }
 
     experiment_main(config, get_logger("tiny-per-comms-pipeline-smoke"))
 
@@ -209,15 +241,11 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             f"metrics/test_return_mean/comms_level_{float(budget_token)}"
         )
         assert aggregate_return_key in evaluation_metric_keys
-        aggregate_returns = metrics.loc[
-            metrics["key"] == aggregate_return_key
-        ]
+        aggregate_returns = metrics.loc[metrics["key"] == aggregate_return_key]
         assert not aggregate_returns.empty
         for _, aggregate_row in aggregate_returns.iterrows():
             context_returns = metrics.loc[
-                metrics["key"].str.startswith(
-                    "metrics/test_return_mean/subtask_"
-                )
+                metrics["key"].str.startswith("metrics/test_return_mean/subtask_")
                 & metrics["t_env"].eq(aggregate_row["t_env"]),
                 "value",
             ].to_numpy()

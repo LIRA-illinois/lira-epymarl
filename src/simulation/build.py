@@ -1,6 +1,6 @@
 # sim_build.py
 from types import SimpleNamespace as SN
-from typing import Any, Optional
+from typing import Any
 
 import torch as th
 
@@ -17,8 +17,12 @@ from ..utils.policy_context import policy_context_dim
 def build_sim(
     args: SN,
     logger,
-    agent_state_dict: Optional[dict] = None,
+    agent_state_dict: dict | None = None,
 ) -> tuple[SN, Any, ReplayBuffer, Any]:
+    if getattr(args, "mac", None) == "maic_jax_mac":
+        args.device = "cpu"
+        _configure_jax_compilation_cache(args)
+
     # update env args with comms values to be used in HLMDP model
     if (
         hasattr(args, "msg_budget_per_agent")
@@ -68,20 +72,32 @@ def build_sim(
             mac.set_env(None)
         else:
             raise ValueError(
-                "This runner cannot provide a local environment to the action "
-                "selector."
+                "This runner cannot provide a local environment to the action selector."
             )
     elif hasattr(mac.action_selector, "set_env"):
         if not hasattr(runner, "env"):
             raise ValueError(
-                "This runner cannot provide a local environment to the action "
-                "selector."
+                "This runner cannot provide a local environment to the action selector."
             )
         mac.action_selector.set_env(runner.env)
 
     runner.setup(scheme=scheme, groups=groups, preprocess=preprocess, mac=mac)
 
     return args, runner, buffer, learner
+
+
+def _configure_jax_compilation_cache(args: SN) -> None:
+    cache_dir = getattr(args, "jax_compilation_cache_dir", None)
+    if not cache_dir:
+        return
+
+    from pathlib import Path
+
+    import jax
+
+    expanded_cache_dir = Path(cache_dir).expanduser()
+    expanded_cache_dir.mkdir(parents=True, exist_ok=True)
+    jax.config.update("jax_compilation_cache_dir", str(expanded_cache_dir))
 
 
 def _build_env_spec(args: SN, logger):

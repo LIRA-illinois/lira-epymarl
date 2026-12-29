@@ -91,11 +91,24 @@ REGISTRY["mock-hierarchical-v0"] = mock_hierarchical_fn
 def gym_env_fn(common_reward=None, reward_scalarisation=None, **env_args) -> gym.Env:
     hierarchical = env_args.pop("hierarchical", False)
     hl_env_args: Optional[dict] = env_args.pop("hl_env_args", None)
+    jax_backend = env_args.pop("jax_backend", False)
+    if not isinstance(jax_backend, bool):
+        raise TypeError("env_args.jax_backend must be a boolean.")
+
+    low_level_wrapper = BasicGymnasiumWrapper
+    if jax_backend:
+        from .jax_team_navigation_wrapper import JaxBasicGymnasiumWrapper
+
+        low_level_wrapper = JaxBasicGymnasiumWrapper
 
     if hierarchical:
-        env = HLMDPEnvWrapper(env_args=env_args, hl_env_args=hl_env_args)
+        env = HLMDPEnvWrapper(
+            env_args=env_args,
+            hl_env_args=hl_env_args,
+            low_level_wrapper=low_level_wrapper,
+        )
     else:
-        env = BasicGymnasiumWrapper(env_args=env_args)
+        env = low_level_wrapper(env_args=env_args)
 
     return env
 

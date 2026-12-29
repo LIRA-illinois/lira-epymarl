@@ -1,0 +1,44 @@
+# Opt-in JAX implementation; the default MAIC configuration remains PyTorch.
+name: "maic_jax"
+
+jax_compilation_cache_dir: "~/.cache/lira-epymarl/jax"
+
+save_model: False
+save_model_interval: 1000000
+
+action_selector: "epsilon_greedy"
+epsilon_start: 1.0
+epsilon_finish: 0.05
+epsilon_anneal_time: 50000
+
+runner: "episode"
+batch_size_run: 1
+buffer_size: 5000
+
+target_update_interval: 200
+agent_output_type: "q"
+learner: "maic_jax_learner"
+double_q: True
+mixer: "qmix"
+mixing_embed_dim: 32
+hypernet_layers: 2
+hypernet_embed: 64
+
+mac: "maic_jax_mac"
+agent: "maic"
+obs_agent_id: False
+
+condition_on_msg_budget: False
+condition_on_subtask: False
+subtask_contexts: []
+
+latent_dim: 8
+attention_dim: 32
+nn_hidden_size: 64
+mi_loss_weight: 0.001
+entropy_loss_weight: 0.01
+msg_l1_reg_loss_weight: 0
+var_floor: 0.002
+log_weights: True
+
+soft_topk_base_temperature: 0.025

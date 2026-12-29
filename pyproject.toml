@@ -48,6 +48,13 @@ lbforaging = { path = "submodules/lb-foraging", develop = true }
 [tool.poetry.group.dev.dependencies]
 pytest = ">=7.3.1"
 
+[tool.poetry.group.jax]
+optional = true
+
+[tool.poetry.group.jax.dependencies]
+jax = { version = ">=0.4.30", extras = ["cpu"] }
+optax = ">=0.2.4"
+
 [tool.poetry.group.ray.dependencies]
 ray = { version = ">=2.59.0,<3.0.0", extras = ["default"] }
 
