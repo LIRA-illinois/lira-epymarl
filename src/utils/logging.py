@@ -62,7 +62,8 @@ def _upload_directory_artifact(
 
     future = run.log_artifact(artifact)
     wait = getattr(future, "wait", None)
-    if callable(wait):
+    settings = getattr(run, "settings", None)
+    if callable(wait) and getattr(settings, "mode", None) != "offline":
         wait()
 
 

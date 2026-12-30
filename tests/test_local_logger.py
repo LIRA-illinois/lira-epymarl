@@ -243,6 +243,45 @@ def test_model_artifacts_follow_wandb_save_model_flag(tmp_path, monkeypatch):
     assert len(uploaded) == 2
 
 
+def test_offline_model_artifact_upload_does_not_wait(tmp_path, monkeypatch):
+    uploaded = []
+
+    class FakeArtifact:
+        def __init__(self, *, name, type, metadata):
+            self.name = name
+            self.files = []
+
+        def add_file(self, path, *, name):
+            self.files.append((path, name))
+
+    class FakeRun:
+        settings = SimpleNamespace(mode="offline")
+
+        def log_artifact(self, artifact):
+            uploaded.append(artifact)
+
+            def wait():
+                raise AssertionError("offline artifact futures must not be waited on")
+
+            return SimpleNamespace(wait=wait)
+
+    monkeypatch.setattr(logging_module.wandb, "Artifact", FakeArtifact)
+    logger = object.__new__(logging_module.MainLogger)
+    logger.use_wandb = True
+    logger.wandb_save_model = True
+    logger.wandb = FakeRun()
+    logger.step_metric = "t_env"
+
+    checkpoint_dir = tmp_path / "checkpoint"
+    checkpoint_dir.mkdir()
+    (checkpoint_dir / "agent.th").write_bytes(b"checkpoint")
+    logger.log_agent(str(checkpoint_dir), 500_000)
+
+    assert len(uploaded) == 1
+    assert uploaded[0].name == "agent"
+    assert uploaded[0].files[0][1] == "agent.th"
+
+
 def test_main_logger_accepts_unset_map_name_when_naming_wandb_group(
     tmp_path, monkeypatch
 ):

@@ -1824,6 +1824,7 @@ class UnifiedHierarchicalSeedRunner:
             raise ValueError(
                 "A fixed-budget policy must be trained with exactly one capacity."
             )
+        makedirs(artifact_root, exist_ok=True)
         original_context = (
             self.args,
             self.runner,
