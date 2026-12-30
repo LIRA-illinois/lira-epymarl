@@ -38,7 +38,7 @@ endif
 experiment_args = -e exp_${e} -c ${c} ${debug}
 ifeq ($(c),lab)
 experiment_args += -g ${g} --n_runners=${r}
-else ifeq ($(c),ray-cluster)
+else ifeq ($(c),ray)
 experiment_args += --ray-address=${ray_address} ${ray_dashboard}
 else ifneq ($(filter $(c),campus delta),)
 experiment_args += --max_runs_per_job=${m}
@@ -51,7 +51,7 @@ experiment_command = cd "$(CURDIR)" && source .venv/bin/activate && ${cmd} src/e
 run-experiment: run_experiment
 
 run_experiment:
-ifeq ($(c),ray-cluster)
+ifeq ($(c),ray)
 	@set -e; \
 	session="exp_${e}_$$(date +%Y%m%d_%H%M%S)"; \
 	tmux new-session -d -s "$$session" '$(experiment_command) || { status=$$?; printf "\nExperiment failed with status %s.\n" "$$status"; exec bash -i; }'; \

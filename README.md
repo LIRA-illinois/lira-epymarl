@@ -465,7 +465,7 @@ where the 1 is an index to the particular hyperparameter configuration and can t
 
 ## Running grid searches on a Ray cluster
 
-The `ray-cluster` workflow uses Ray to coordinate independent grid-search runs across computers. Commit and distribute `poetry.lock` so each computer resolves the same dependency versions, then run `poetry install --with ray` on the driver and each cluster node. Configure the computers in `experiments/lab_hosts.yaml` for experiment scheduling, and copy [the Ray cluster example](experiments/ray_cluster.example.yaml) to the gitignored `experiments/ray_cluster.yaml`. In that file, set `provider.head_ip` to the head computer's address, list the other computers under `provider.worker_ips`, and update the SSH user, private-key path, token destination, and Ray executable paths to match the machines.
+The `ray` workflow uses Ray to coordinate independent grid-search runs across computers. Commit and distribute `poetry.lock` so each computer resolves the same dependency versions, then run `poetry install --with ray` on the driver and each cluster node. Configure the computers in `experiments/lab_hosts.yaml` for experiment scheduling, and copy [the Ray cluster example](experiments/ray_cluster.example.yaml) to the gitignored `experiments/ray_cluster.yaml`. In that file, set `provider.head_ip` to the head computer's address, list the other computers under `provider.worker_ips`, and update the SSH user, private-key path, token destination, and Ray executable paths to match the machines.
 
 ```sh
 mkdir -p ~/.ray && chmod 700 ~/.ray
@@ -494,7 +494,8 @@ The launcher reads `cluster_config.yaml` from the experiment directory automatic
 
 Run a search with:
 ```sh
-python src/experiments/grid_search_experiment.py -e exp_46 --computer ray-cluster
+python src/experiments/grid_search_experiment.py -e exp_46 --computer ray
+make run_experiment e=64 c=ray
 ```
 
 To fast-forward the checkouts on currently live configured cluster nodes without starting an experiment, run `python src/experiments/ray_nodes_git_update.py`. It uses the same host inventory and Ray cluster, skips offline hosts, refuses tracked local edits, and does not reset or clean repositories; untracked and ignored result files are left alone.

@@ -152,7 +152,7 @@ class GridSearch(object):
         )
 
         self.ray_cluster = None
-        if not self.args.debug and self.args.computer == "ray-cluster":
+        if not self.args.debug and self.args.computer == "ray":
             self.ray_cluster = RayCluster(
                 config_path=self.args.lab_hosts_config,
                 ray_address=self.args.ray_address,
@@ -213,7 +213,7 @@ class GridSearch(object):
                 match self.args.computer:
                     case "lab":
                         self._run_experiment_lab(run_setups.cmd)
-                    case "ray-cluster":
+                    case "ray":
                         if self.ray_cluster is None:
                             raise RuntimeError("Ray cluster was not initialized")
                         self.ray_cluster.run(run_setups.cmd)
@@ -718,9 +718,9 @@ class GridSearch(object):
             "--computer",
             type=str,
             required=False,
-            choices=["lab", "ray-cluster", "campus", "delta"],
+            choices=["lab", "ray", "campus", "delta"],
             default="lab",
-            help="Computer workflow to use (ray-cluster runs across Ray nodes).",
+            help="Computer workflow to use (ray runs across Ray nodes).",
         )
         parser.add_argument(
             "--lab-hosts-config",
@@ -870,7 +870,7 @@ class GridSearch(object):
         if getattr(self.args, "print_scenarios", False):
             self._print_scenario_table(scenarios, scenario_ids, parameters_to_print)
 
-        if self.args.computer in ["lab", "ray-cluster"]:
+        if self.args.computer in ["lab", "ray"]:
             if self.args.computer == "lab":
                 print(
                     f"- Using {self.args.n_runners} parallel runners with a max of {ceil(n_runs / self.args.n_runners)} sequential runs per runner"
@@ -999,7 +999,7 @@ class GridSearch(object):
         if not estimates:
             estimates[(1, 1)] = estimate_runner_ram_gb(1)
 
-        if self.args.computer == "ray-cluster":
+        if self.args.computer == "ray":
             if self.ray_cluster is None:
                 raise RuntimeError("Ray cluster was not initialized")
             host_memory = self.ray_cluster.get_host_memory_info()

@@ -39,9 +39,22 @@ def test_grid_search_prints_total_configured_ray_runners(capsys):
     assert "- Total available runners: 7" in output
 
 
+def test_grid_search_cli_accepts_ray_computer_name(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["grid_search_experiment.py", "-e", "exp_64", "-c", "ray"],
+    )
+
+    args = object.__new__(GridSearch)._parse_args()
+
+    assert args.experiment == "exp_64"
+    assert args.computer == "ray"
+
+
 def test_grid_search_projects_ram_per_ray_host_and_warns_when_over_capacity(capsys):
     grid_search = object.__new__(GridSearch)
-    grid_search.args = SimpleNamespace(computer="ray-cluster")
+    grid_search.args = SimpleNamespace(computer="ray")
     grid_search.ray_cluster = SimpleNamespace(
         hosts=[
             {"name": "lab-a", "n_runners": 2, "gpus": [0]},
