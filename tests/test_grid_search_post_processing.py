@@ -259,6 +259,47 @@ def test_unified_hierarchical_run_setup_has_seed_isolated_identity():
     ) in row.cmd
 
 
+def test_unified_hierarchical_resume_root_is_seed_specific():
+    grid_search = object.__new__(GridSearch)
+    grid_search.args = Namespace(experiment="exp_49")
+    hierarchical = {
+        "task_sequence": [[0, 1], [1, 2]],
+        "low_level_policy_strategy": "per_comms_level",
+        "pg_values": [0.60],
+        "epsilon_est": 0.05,
+        "beta": 0.95,
+        "epsilon_p": 0.20,
+        "resume": "latest",
+    }
+
+    run_setups = grid_search._get_run_setups(
+        scenarios=[
+            {
+                "config": "maic",
+                "env-config": "team-nav-v0",
+                "msg_budget_per_agent": [0, 1],
+                "unique_policy_per_msg_budget": True,
+                "hierarchical": hierarchical,
+                "resume_artifact_root": (
+                    "results/hierarchical_artifacts/exp_48_test/01"
+                ),
+            }
+        ],
+        seeds=[101],
+        scenario_names=["01"],
+        time_id="exp_49_resume",
+    )
+
+    row = run_setups.iloc[0]
+    assert row.resume_artifact_root == (
+        "results/hierarchical_artifacts/exp_48_test/01/seed_101"
+    )
+    assert (
+        "--resume_artifact_root=results/hierarchical_artifacts/"
+        "exp_48_test/01/seed_101"
+    ) in row.cmd
+
+
 def test_unified_seed_scenario_cartesian_artifact_keys():
     grid_search = object.__new__(GridSearch)
     grid_search.args = Namespace(experiment="exp_50")

@@ -2,6 +2,7 @@ import copy
 from collections import defaultdict
 from math import prod
 from numbers import Integral
+from os.path import exists, join
 from typing import Literal, cast
 
 import pandas as pd
@@ -328,21 +329,65 @@ class MAICLearner:
 
     def save_models(self, path):
         self.mac.save_models(path)
+        th.save(
+            self.target_mac.agent.state_dict(),
+            join(path, "target_agent.th"),
+        )
         if self.mixer is not None:
-            th.save(self.mixer.state_dict(), "{}/mixer.th".format(path))
-        th.save(self.optimiser.state_dict(), "{}/opt.th".format(path))
+            th.save(self.mixer.state_dict(), join(path, "mixer.th"))
+            th.save(self.target_mixer.state_dict(), join(path, "target_mixer.th"))
+        th.save(self.optimiser.state_dict(), join(path, "opt.th"))
+        th.save(
+            {"last_target_update_t_env": self.last_target_update_t_env},
+            join(path, "learner_state.th"),
+        )
 
     def load_models(self, path):
         self.mac.load_models(path)
-        # Not quite right but I don't want to save target networks
-        self.target_mac.load_models(path)
+        target_agent_path = join(path, "target_agent.th")
+        if exists(target_agent_path):
+            self.target_mac.agent.load_state_dict(
+                th.load(
+                    target_agent_path,
+                    map_location=lambda storage, loc: storage,
+                    weights_only=True,
+                )
+            )
+        else:
+            self.target_mac.load_models(path)
         if self.mixer is not None:
             self.mixer.load_state_dict(
                 th.load(
-                    "{}/mixer.th".format(path),
+                    join(path, "mixer.th"),
                     map_location=lambda storage, loc: storage,
+                    weights_only=True,
                 )
             )
+            target_mixer_path = join(path, "target_mixer.th")
+            if exists(target_mixer_path):
+                self.target_mixer.load_state_dict(
+                    th.load(
+                        target_mixer_path,
+                        map_location=lambda storage, loc: storage,
+                        weights_only=True,
+                    )
+                )
+            else:
+                self.target_mixer.load_state_dict(self.mixer.state_dict())
         self.optimiser.load_state_dict(
-            th.load("{}/opt.th".format(path), map_location=lambda storage, loc: storage)
+            th.load(
+                join(path, "opt.th"),
+                map_location=lambda storage, loc: storage,
+                weights_only=True,
+            )
         )
+        learner_state_path = join(path, "learner_state.th")
+        if exists(learner_state_path):
+            learner_state = th.load(
+                learner_state_path,
+                map_location="cpu",
+                weights_only=True,
+            )
+            self.last_target_update_t_env = int(
+                learner_state["last_target_update_t_env"]
+            )

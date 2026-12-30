@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import Future
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,119 @@ class _InlineExecutor:
         except Exception as exc:  # noqa: BLE001 - mimic executor Future behavior.
             future.set_exception(exc)
         return future
+
+
+@pytest.mark.parametrize(
+    ("resume_mode", "resume_timestep", "expected_timestep"),
+    [
+        ("latest", None, 20),
+        ("specific_timestep", 10, 10),
+    ],
+)
+def test_per_comms_resume_selects_latest_or_exact_timestep(
+    tmp_path,
+    resume_mode,
+    resume_timestep,
+    expected_timestep,
+):
+    from src.simulation.unified_hierarchical_runner import (
+        _load_per_comms_resume_checkpoint,
+    )
+
+    source_root = tmp_path / "source"
+    checkpoint_root = source_root / "per_comms_level" / "budget_1" / "resume_checkpoints"
+    for timestep in (10, 20):
+        checkpoint_dir = checkpoint_root / f"t_env_{timestep}"
+        checkpoint_dir.mkdir(parents=True)
+        (checkpoint_dir / "resume_metadata.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "t_env": timestep,
+                    "seed": 41,
+                    "capacity": 1.0,
+                    "policy_config_hash": "budget-1",
+                    "resume_config_hash": "config-hash",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    class Learner:
+        def load_models(self, path):
+            self.loaded_path = path
+
+    class Runner:
+        t_env = 0
+
+    learner = Learner()
+    runner = Runner()
+    loaded_timestep = _load_per_comms_resume_checkpoint(
+        learner=learner,
+        runner=runner,
+        source_root=str(source_root),
+        budget_token="1",
+        resume_mode=resume_mode,
+        resume_timestep=resume_timestep,
+        policy_seed=41,
+        capacity=1.0,
+        policy_config_hash="budget-1",
+        resume_config_hash="config-hash",
+    )
+
+    assert loaded_timestep == expected_timestep
+    assert runner.t_env == expected_timestep
+    assert learner.loaded_path.endswith(f"t_env_{expected_timestep}")
+
+
+def test_per_comms_resume_rejects_incompatible_policy_configuration(tmp_path):
+    from src.simulation.unified_hierarchical_runner import (
+        _load_per_comms_resume_checkpoint,
+    )
+
+    checkpoint_dir = (
+        tmp_path
+        / "source"
+        / "per_comms_level"
+        / "budget_1"
+        / "resume_checkpoints"
+        / "t_env_20"
+    )
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "resume_metadata.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "t_env": 20,
+                "seed": 41,
+                "capacity": 1.0,
+                "policy_config_hash": "budget-1",
+                "resume_config_hash": "old-config",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    class Learner:
+        def load_models(self, _path):
+            pytest.fail("incompatible checkpoints must not be loaded")
+
+    class Runner:
+        t_env = 0
+
+    with pytest.raises(ValueError, match="resume_config_hash"):
+        _load_per_comms_resume_checkpoint(
+            learner=Learner(),
+            runner=Runner(),
+            source_root=str(tmp_path / "source"),
+            budget_token="1",
+            resume_mode="latest",
+            resume_timestep=None,
+            policy_seed=41,
+            capacity=1.0,
+            policy_config_hash="budget-1",
+            resume_config_hash="current-config",
+        )
 
 
 @pytest.mark.parametrize(
@@ -135,6 +249,7 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             "test_nepisode": 1,
             "n_test_replays_save": 1,
             "save_test_replays": True,
+            "save_model": algorithm_config == "maic" and runner == "episode",
             "learner_log_interval": 1,
             "runner_log_interval": 1,
             "artifact_root": str(artifact_root),
@@ -311,3 +426,39 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
         (budget_root / "seed_41" / "run_phase.json").read_text(encoding="utf-8")
     )
     assert phase_manifest["phase"] == "per_comms_level_policy_frozen"
+
+    if algorithm_config == "maic" and runner == "episode":
+        source_budget_root = budget_roots[0]
+        source_checkpoints = sorted(
+            (source_budget_root / "resume_checkpoints").glob("t_env_*")
+        )
+        assert source_checkpoints
+        source_timestep = json.loads(
+            (source_checkpoints[-1] / "resume_metadata.json").read_text(
+                encoding="utf-8"
+            )
+        )["t_env"]
+
+        resumed_config = deepcopy(config)
+        resumed_root = tmp_path / "resumed_hierarchical_artifacts"
+        resumed_config.update(
+            {
+                "artifact_root": str(resumed_root),
+                "resume_artifact_root": str(artifact_root),
+                "t_max": source_timestep + 1,
+            }
+        )
+        resumed_config["hierarchical"]["resume"] = "latest"
+        experiment_main(
+            resumed_config,
+            get_logger("tiny-per-comms-pipeline-resume-smoke"),
+        )
+
+        resumed_budget_roots = list((resumed_root / "per_comms_level").glob("budget_*"))
+        assert len(resumed_budget_roots) == 2
+        for resumed_budget_root in resumed_budget_roots:
+            samples = pd.read_csv(
+                resumed_budget_root / f"training_context_samples_seed_{seed}.csv"
+            )
+            assert not samples.empty
+            assert set(samples["window_start_t_env"]) == {source_timestep}

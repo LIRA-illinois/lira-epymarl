@@ -30,6 +30,7 @@ learner_log_interval: 2000 # Log training stats every {} timesteps
 parallel_comms_eval: False # Whether to evaluate different comms values in parallel, if False evaluate sequentially
 
 hierarchical: null # Unified hierarchical pipeline configuration; legacy options remain separately controlled
+resume_artifact_root: null # Source artifact root for resuming per-communication-level training
 
 t_max: 10000 # Stop running after this many timesteps
 early_stopping: False # Stop when training reward stabilizes

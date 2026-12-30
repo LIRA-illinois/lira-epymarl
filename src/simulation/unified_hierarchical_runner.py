@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import multiprocessing as mp
+import shutil
+import tempfile
 import traceback
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -103,6 +106,179 @@ def _write_budget_worker_status(budget_root: str, status: dict) -> None:
 
 def _comms_level_wandb_suffix(capacity: float) -> str:
     return f"/comms_level_{float(capacity)}"
+
+
+def _per_comms_resume_config_hash(
+    args,
+    task_edges: tuple[tuple[int, int], ...],
+    capacity: float,
+    policy_seed: int,
+    policy_contexts: list[tuple],
+) -> str:
+    excluded = {
+        "artifact_root",
+        "checkpoint_path",
+        "delete_local_models",
+        "eval_run_id",
+        "eval_time_id",
+        "load_step",
+        "local_results_path",
+        "resume_artifact_root",
+        "run_name",
+        "save_model_interval",
+        "scenario",
+        "t_max",
+        "time_id",
+        "unique_token",
+        "use_wandb",
+        "wandb_group",
+        "wandb_mode",
+        "wandb_project",
+        "wandb_save_model",
+        "wandb_team",
+    }
+    config = {}
+    for key, value in vars(args).items():
+        if key in excluded:
+            continue
+        if key == "hierarchical" and isinstance(value, dict):
+            value = {
+                name: setting
+                for name, setting in value.items()
+                if name not in {"resume", "resume_timestep"}
+            }
+        config[key] = value
+    identity = {
+        "capacity": float(capacity),
+        "config": config,
+        "policy_contexts": [
+            {
+                "edge": list(edge),
+                "start_state": start_state,
+                "reset_options": reset_options,
+            }
+            for edge, start_state, reset_options in policy_contexts
+        ],
+        "policy_seed": int(policy_seed),
+        "task_edges": [list(edge) for edge in task_edges],
+    }
+    env_args = getattr(args, "env_args", {})
+    navigation_config = (
+        env_args.get("navigation_config") if isinstance(env_args, dict) else None
+    )
+    if navigation_config and Path(navigation_config).is_file():
+        identity["navigation_config_sha256"] = hashlib.sha256(
+            Path(navigation_config).read_bytes()
+        ).hexdigest()
+    payload = json.dumps(identity, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _save_per_comms_resume_checkpoint(
+    learner,
+    budget_root: str,
+    timestep: int,
+    policy_seed: int,
+    capacity: float,
+    policy_config_hash: str,
+    resume_config_hash: str,
+) -> None:
+    checkpoint_root = Path(budget_root) / "resume_checkpoints"
+    checkpoint_root.mkdir(parents=True, exist_ok=True)
+    checkpoint_dir = checkpoint_root / f"t_env_{timestep}"
+    temporary_dir = Path(
+        tempfile.mkdtemp(prefix=".resume-checkpoint-", dir=checkpoint_root)
+    )
+    try:
+        learner.save_models(str(temporary_dir))
+        metadata = {
+            "version": 1,
+            "t_env": int(timestep),
+            "seed": int(policy_seed),
+            "capacity": float(capacity),
+            "policy_config_hash": policy_config_hash,
+            "resume_config_hash": resume_config_hash,
+        }
+        (temporary_dir / "resume_metadata.json").write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        if checkpoint_dir.exists():
+            shutil.rmtree(checkpoint_dir)
+        temporary_dir.replace(checkpoint_dir)
+    finally:
+        if temporary_dir.exists():
+            shutil.rmtree(temporary_dir)
+
+
+def _load_per_comms_resume_checkpoint(
+    learner,
+    runner,
+    source_root: str,
+    budget_token: str,
+    resume_mode: str,
+    resume_timestep: int | None,
+    policy_seed: int,
+    capacity: float,
+    policy_config_hash: str,
+    resume_config_hash: str,
+) -> int:
+    checkpoint_root = (
+        Path(source_root)
+        / "per_comms_level"
+        / f"budget_{budget_token}"
+        / "resume_checkpoints"
+    )
+    if resume_mode == "latest":
+        available = []
+        for path in checkpoint_root.glob("t_env_*"):
+            if not path.is_dir() or not path.name[6:].isdigit():
+                continue
+            available.append((int(path.name[6:]), path))
+        if not available:
+            raise FileNotFoundError(
+                f"No resumable checkpoints found under {checkpoint_root}."
+            )
+        timestep, checkpoint_dir = max(available, key=lambda item: item[0])
+    elif resume_mode == "specific_timestep":
+        if resume_timestep is None:
+            raise ValueError("Specific-timestep resume requires resume_timestep.")
+        timestep = int(resume_timestep)
+        checkpoint_dir = checkpoint_root / f"t_env_{timestep}"
+        if not checkpoint_dir.is_dir():
+            raise FileNotFoundError(
+                f"Resume checkpoint t_env={timestep} does not exist under "
+                f"{checkpoint_root}."
+            )
+    else:
+        raise ValueError(
+            f"Unsupported per-communication-level resume mode: {resume_mode}"
+        )
+
+    metadata_path = checkpoint_dir / "resume_metadata.json"
+    if not metadata_path.is_file():
+        raise FileNotFoundError(
+            f"Resume checkpoint metadata is missing: {metadata_path}."
+        )
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if metadata.get("version") != 1:
+        raise ValueError(f"Unsupported resume checkpoint version in {metadata_path}.")
+    expected = {
+        "t_env": int(timestep),
+        "seed": int(policy_seed),
+        "capacity": float(capacity),
+        "policy_config_hash": policy_config_hash,
+        "resume_config_hash": resume_config_hash,
+    }
+    mismatches = [key for key, value in expected.items() if metadata.get(key) != value]
+    if mismatches:
+        raise ValueError(
+            f"Resume checkpoint {checkpoint_dir} is incompatible; mismatched "
+            f"metadata: {', '.join(mismatches)}."
+        )
+    learner.load_models(str(checkpoint_dir))
+    runner.t_env = int(timestep)
+    return int(timestep)
 
 
 def _train_per_comms_level_policy_worker(payload: dict) -> dict:
@@ -1883,15 +2059,86 @@ class UnifiedHierarchicalSeedRunner:
             )
             self._shared_candidate_runner = candidate_runner
             self._shared_candidate_args = candidate_args
+            resume_mode = hierarchical_config.resume.value
+            resume_artifact_root = getattr(
+                candidate_args,
+                "resume_artifact_root",
+                None,
+            )
+            if resume_mode != "none" and not unique_policy_per_msg_budget:
+                raise ValueError(
+                    "Training resume is currently supported only for "
+                    "per-communication-level policies."
+                )
+            if resume_mode != "none" and not resume_artifact_root:
+                raise ValueError(
+                    "Resuming per-communication-level training requires "
+                    "resume_artifact_root."
+                )
+            if resume_mode == "none" and resume_artifact_root:
+                raise ValueError(
+                    "resume_artifact_root requires hierarchical.resume to be "
+                    "latest or specific_timestep."
+                )
+            if resume_mode != "none" and not candidate_args.save_model:
+                raise ValueError(
+                    "Resuming per-communication-level training requires "
+                    "save_model=True."
+                )
+            resume_config_hash = _per_comms_resume_config_hash(
+                candidate_args,
+                task_edges,
+                capacities[0],
+                policy_seed,
+                shared_options,
+            )
+            resume_timestep = 0
+            if resume_mode != "none":
+                resume_timestep = _load_per_comms_resume_checkpoint(
+                    learner=learner,
+                    runner=candidate_runner,
+                    source_root=str(resume_artifact_root),
+                    budget_token=per_comms_level_policy_config_hash(
+                        capacities[0]
+                    ).removeprefix(PER_COMMS_LEVEL_POLICY_CONFIG_PREFIX),
+                    resume_mode=resume_mode,
+                    resume_timestep=hierarchical_config.resume_timestep,
+                    policy_seed=policy_seed,
+                    capacity=capacities[0],
+                    policy_config_hash=policy_config_hash,
+                    resume_config_hash=resume_config_hash,
+                )
+                if int(candidate_args.t_max) <= resume_timestep:
+                    raise ValueError(
+                        f"t_max={candidate_args.t_max} must be greater than "
+                        f"the resumed checkpoint timestep {resume_timestep}."
+                    )
+
+            def save_resume_checkpoint(timestep: int) -> None:
+                if not candidate_args.save_model or not unique_policy_per_msg_budget:
+                    return
+                _save_per_comms_resume_checkpoint(
+                    learner=learner,
+                    budget_root=artifact_root,
+                    timestep=timestep,
+                    policy_seed=policy_seed,
+                    capacity=capacities[0],
+                    policy_config_hash=policy_config_hash,
+                    resume_config_hash=resume_config_hash,
+                )
 
             training_eval_rows = []
             training_context_rows = []
             training_context_counts = defaultdict(int)
-            context_window_start_t = 0
+            context_window_start_t = resume_timestep
             test_interval = int(getattr(candidate_args, "test_interval", 0) or 0)
-            next_test_t = test_interval if test_interval > 0 else None
+            next_test_t = (
+                (resume_timestep // test_interval + 1) * test_interval
+                if test_interval > 0
+                else None
+            )
             last_training_eval_t = None
-            model_save_time = 0
+            model_save_time = resume_timestep
             model_save_interval = int(
                 getattr(candidate_args, "save_model_interval", 0) or 0
             )
@@ -2109,6 +2356,7 @@ class UnifiedHierarchicalSeedRunner:
                         self.simulation.args = simulation_args
                         self.simulation.runner = simulation_runner
                     model_save_time = candidate_runner.t_env
+                    save_resume_checkpoint(int(candidate_runner.t_env))
 
                 if next_test_t is not None and candidate_runner.t_env >= next_test_t:
                     evaluate_training_checkpoint()
@@ -2117,6 +2365,7 @@ class UnifiedHierarchicalSeedRunner:
                     ) * test_interval
 
             final_training_t = int(candidate_runner.t_env)
+            save_resume_checkpoint(final_training_t)
             if test_interval > 0 and last_training_eval_t != final_training_t:
                 evaluate_training_checkpoint()
             elif training_context_counts:

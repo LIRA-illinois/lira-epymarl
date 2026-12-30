@@ -504,6 +504,8 @@ class GridSearch(object):
             options = []
             updates = []
             for k, v in _params.items():
+                if k == "resume_artifact_root":
+                    continue
                 # used for the Sacred arg parser
                 if k in self.basic_config_params:
                     options.append(shlex.quote(f"--{k}={v}"))
@@ -520,6 +522,11 @@ class GridSearch(object):
                 run_params.update(combo_dict)
                 run_updates = [shlex.quote(f"--{k}={v}") for k, v in run_params.items()]
                 unified_config = extract_unified_hierarchical_config(params)
+                if unified_config is None and _params.get("resume_artifact_root"):
+                    raise ValueError(
+                        "resume_artifact_root is supported only for unified "
+                        "hierarchical experiments."
+                    )
                 if unified_config is not None:
                     identity = UnifiedRunIdentity(
                         experiment=str(self.args.experiment),
@@ -537,6 +544,57 @@ class GridSearch(object):
                     run_updates.append(
                         shlex.quote(f"--artifact_root={run_params['artifact_root']}")
                     )
+                    source_artifact_root = _params.get("resume_artifact_root")
+                    is_per_comms_training = (
+                        unified_config.low_level_mode == LowLevelMode.TRAIN
+                        and unified_config.low_level_policy_strategy
+                        == LowLevelPolicyStrategy.PER_COMMS_LEVEL
+                    )
+                    if not is_per_comms_training:
+                        if source_artifact_root:
+                            raise ValueError(
+                                "resume_artifact_root is supported only when "
+                                "training per-communication-level policies."
+                            )
+                    elif unified_config.resume.value == "none":
+                        if source_artifact_root:
+                            raise ValueError(
+                                "resume_artifact_root requires hierarchical.resume "
+                                "to be latest or specific_timestep."
+                            )
+                    else:
+                        if not source_artifact_root:
+                            raise ValueError(
+                                "Resuming hierarchical training requires "
+                                "resume_artifact_root."
+                            )
+                        source_artifact_root = str(source_artifact_root)
+                        seed_token = f"seed_{combo_dict['seed']}"
+                        if "{seed}" in source_artifact_root:
+                            source_artifact_root = source_artifact_root.format(
+                                seed=combo_dict["seed"]
+                            )
+                        elif (
+                            source_artifact_root.rstrip("/").split("/")[-1]
+                            != seed_token
+                        ):
+                            if (
+                                source_artifact_root.rstrip("/")
+                                .split("/")[-1]
+                                .startswith("seed_")
+                            ):
+                                raise ValueError(
+                                    "resume_artifact_root points at a different seed; "
+                                    "use a scenario root or a {seed} placeholder."
+                                )
+                            source_artifact_root = join(
+                                source_artifact_root,
+                                seed_token,
+                            )
+                        run_params["resume_artifact_root"] = source_artifact_root
+                        run_updates.append(
+                            shlex.quote(f"--resume_artifact_root={source_artifact_root}")
+                        )
 
                 # needed for debugging while using Sacred
                 # --force makes Sacred ignore this error since it sucks at checking whether params are actually used in your code or not

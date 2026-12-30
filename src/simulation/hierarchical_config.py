@@ -46,7 +46,7 @@ class UnifiedHierarchicalConfig:
     n_max: int = 0  # Zero derives the maximum path length from task_sequence.
     n_calibration_episodes: int | None = None
     max_iterations: int = 20
-    resume: HierarchicalResumeMode = HierarchicalResumeMode.LATEST
+    resume: HierarchicalResumeMode = HierarchicalResumeMode.NONE
     low_level_mode: LowLevelMode = LowLevelMode.TRAIN
     held_out_episodes: int | None = None
     contexts: tuple[str, ...] = ()
@@ -379,7 +379,7 @@ class UnifiedHierarchicalConfig:
                 )
             ),
             max_iterations=int(value.get("max_iterations", 20)),
-            resume=HierarchicalResumeMode(value.get("resume", "latest")),
+            resume=HierarchicalResumeMode(value.get("resume", "none")),
             low_level_mode=LowLevelMode(value.get("low_level_mode", "train")),
             held_out_episodes=(
                 None

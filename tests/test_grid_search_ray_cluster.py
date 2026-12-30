@@ -1,6 +1,9 @@
+import io
 import logging
 import sys
+import tarfile
 from collections import deque
+from hashlib import sha256
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -408,7 +411,10 @@ def test_ray_session_only_shuts_down_ray_it_started(
     assert calls == expected_calls
 
 
-def test_runner_task_sets_requested_gpu_and_returns_command_status(monkeypatch):
+def test_runner_task_sets_requested_gpu_and_returns_command_status(
+    monkeypatch,
+    tmp_path,
+):
     captured = {}
 
     def fake_run(command, cwd, env, check):
@@ -418,16 +424,156 @@ def test_runner_task_sets_requested_gpu_and_returns_command_status(monkeypatch):
         return type("Completed", (), {"returncode": 0})()
 
     monkeypatch.setattr("src.experiments.ray_cluster.subprocess.run", fake_run)
+    checkpoint = (
+        tmp_path
+        / "results"
+        / "hierarchical"
+        / "per_comms_level"
+        / "budget_0"
+        / "resume_checkpoints"
+        / "t_env_50"
+        / "resume_metadata.json"
+    )
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text('{"t_env": 50}', encoding="utf-8")
     outcomes = RayCluster._run_queue(
-        "/home/user/project",
+        str(tmp_path),
         gpu=5,
-        commands=["python src/main.py --debug"],
+        commands=[
+            (
+                "python src/main.py --debug "
+                "--artifact_root=results/hierarchical"
+            )
+        ],
     )
 
-    assert captured["cwd"] == "/home/user/project"
+    assert captured["cwd"] == str(tmp_path)
     assert captured["visible_gpu"] == "5"
     assert "source .venv/bin/activate" in captured["command"][-1]
     assert outcomes[0]["returncode"] == 0
+    with tarfile.open(
+        fileobj=io.BytesIO(outcomes[0]["resume_bundle"]),
+        mode="r:gz",
+    ) as archive:
+        assert archive.getnames() == [
+            (
+                "per_comms_level/budget_0/resume_checkpoints/t_env_50/"
+                "resume_metadata.json"
+            )
+        ]
+
+
+def test_resume_bundle_stages_from_head_cache_to_another_host(tmp_path):
+    head_project = tmp_path / "head"
+    worker_project = tmp_path / "worker"
+    source_root = "results/hierarchical_artifacts/old_run/01/seed_101"
+    checkpoint = (
+        head_project
+        / source_root
+        / "per_comms_level"
+        / "budget_0"
+        / "resume_checkpoints"
+        / "t_env_50"
+        / "resume_metadata.json"
+    )
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text('{"t_env": 50}', encoding="utf-8")
+
+    archive = RayCluster._archive_resume_checkpoints(
+        str(head_project),
+        source_root,
+    )
+    assert archive is not None
+    cache_path = RayCluster._store_resume_bundle(
+        str(head_project),
+        source_root,
+        archive,
+    )
+    staged_root = "results/ray_resume_cache/staged/source"
+    result = RayCluster._stage_resume_bundle(
+        str(worker_project),
+        staged_root,
+        cache_path.read_bytes(),
+        sha256(archive).hexdigest(),
+    )
+
+    assert result["staged_root"] == staged_root
+    staged_checkpoint = (
+        worker_project
+        / staged_root
+        / "per_comms_level"
+        / "budget_0"
+        / "resume_checkpoints"
+        / "t_env_50"
+        / "resume_metadata.json"
+    )
+    assert staged_checkpoint.read_text(encoding="utf-8") == '{"t_env": 50}'
+
+
+def test_command_queue_caches_returned_resume_bundle_on_head(tmp_path):
+    class FakeRef:
+        pass
+
+    class FakeRay:
+        exceptions = SimpleNamespace(RayError=RuntimeError)
+
+        def get(self, _ref):
+            return [{"returncode": 0, "resume_bundle": b"checkpoint bundle"}]
+
+        def wait(self, refs, num_returns, timeout):
+            return refs[:num_returns], refs[num_returns:]
+
+    class FakeRunTask:
+        def options(self, **_options):
+            return self
+
+        def remote(self, _project_dir, _gpu, _commands):
+            return FakeRef()
+
+    config_path = tmp_path / "lab_hosts.yaml"
+    config_path.write_text(
+        "hosts:\n"
+        "  - name: lab-a\n"
+        "    ray_node_ip: 10.0.0.1\n"
+        "    project_dir: /home/lab-a\n"
+        "    n_runners: 1\n"
+        "    gpus: []\n",
+        encoding="utf-8",
+    )
+    artifact_root = "results/hierarchical_artifacts/run/01/seed_101"
+    failures = RayCluster._run_command_queues(
+        FakeRay(),
+        FakeRunTask(),
+        [
+            {
+                "name": "lab-a",
+                "ray_node_ip": "10.0.0.1",
+                "project_dir": "/home/lab-a",
+                "n_runners": 1,
+                "max_runners": 1,
+                "gpus": [],
+            }
+        ],
+        deque(
+            [
+                (
+                    "python src/main.py "
+                    f"--artifact_root={artifact_root}"
+                )
+            ]
+        ),
+        {"lab-a": {"Resources": {"CPU": 1, "memory": 1024}}},
+        lambda _host: "node-a",
+        str(config_path),
+        resume_bundle_cache_dir=str(tmp_path / "head"),
+    )
+
+    cache_path = RayCluster._resume_bundle_cache_path(
+        str(tmp_path / "head"),
+        artifact_root,
+    )
+    assert failures == []
+    assert cache_path.read_bytes() == b"checkpoint bundle"
 
 
 def test_central_command_queue_dispatches_to_any_host_with_capacity(tmp_path):

@@ -1,13 +1,18 @@
+import io
 import logging
 import os
 import re
+import shlex
+import shutil
 import subprocess
+import tarfile
 import webbrowser
 from collections import deque
 from contextlib import contextmanager
 from hashlib import sha256
 from math import isfinite
 from os.path import isabs, join
+from pathlib import Path
 
 import yaml
 
@@ -308,9 +313,136 @@ class RayCluster:
     def _prepare_node(project_dir: str, gpus: list[int], sync_wandb: bool) -> dict:
         return _make_prepare_node_task()(project_dir, gpus, sync_wandb)
 
+    @staticmethod
+    def _command_option(command: str, option: str) -> str | None:
+        prefix = f"--{option}="
+        for token in shlex.split(command):
+            if token.startswith(prefix):
+                return token[len(prefix) :]
+        return None
 
     @staticmethod
-    def _run_queue(project_dir: str, gpu: int | None, commands: list[str]) -> list[dict]:
+    def _normalize_resume_root(root: str) -> str:
+        path = Path(root)
+        if path.is_absolute():
+            raise ValueError("Ray resume_artifact_root must be project-relative.")
+        normalized = Path(os.path.normpath(root))
+        if (
+            normalized == Path(".")
+            or ".." in normalized.parts
+            or normalized.is_absolute()
+        ):
+            raise ValueError("resume_artifact_root must stay inside the project.")
+        return normalized.as_posix()
+
+    @staticmethod
+    def _resume_bundle_cache_path(project_dir: str, root: str) -> Path:
+        normalized_root = RayCluster._normalize_resume_root(root)
+        root_hash = sha256(normalized_root.encode("utf-8")).hexdigest()
+        return (
+            Path(project_dir)
+            / "results"
+            / "ray_resume_cache"
+            / "bundles"
+            / f"{root_hash}.tar.gz"
+        )
+
+    @staticmethod
+    def _archive_resume_checkpoints(
+        project_dir: str,
+        artifact_root: str,
+    ) -> bytes | None:
+        project_path = Path(project_dir).resolve()
+        root = Path(artifact_root)
+        if not root.is_absolute():
+            root = project_path / root
+        root = root.resolve()
+        if not root.is_relative_to(project_path):
+            raise ValueError("artifact_root must stay inside the Ray project.")
+        checkpoint_parent = root / "per_comms_level"
+        if not checkpoint_parent.is_dir():
+            return None
+
+        checkpoint_files = sorted(
+            path
+            for path in checkpoint_parent.glob("budget_*/resume_checkpoints/**/*")
+            if path.is_file() and not path.is_symlink()
+        )
+        if not checkpoint_files:
+            return None
+
+        archive_buffer = io.BytesIO()
+        with tarfile.open(fileobj=archive_buffer, mode="w:gz") as archive:
+            for path in checkpoint_files:
+                archive.add(path, arcname=path.relative_to(root).as_posix())
+        return archive_buffer.getvalue()
+
+    @staticmethod
+    def _stage_resume_bundle(
+        project_dir: str,
+        staged_root: str,
+        archive_bytes: bytes,
+        archive_sha256: str,
+    ) -> dict:
+        if sha256(archive_bytes).hexdigest() != archive_sha256:
+            raise ValueError(
+                "Staged resume checkpoint bundle failed SHA-256 validation."
+            )
+        project_path = Path(project_dir).resolve()
+        normalized_root = RayCluster._normalize_resume_root(staged_root)
+        target = (project_path / normalized_root).resolve()
+        if not target.is_relative_to(project_path):
+            raise ValueError("Staged resume checkpoint path escapes the project.")
+
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as archive:
+            for member in archive.getmembers():
+                member_path = Path(member.name)
+                if (
+                    member_path.is_absolute()
+                    or ".." in member_path.parts
+                    or not member.isfile()
+                ):
+                    raise ValueError(
+                        f"Invalid entry in staged resume checkpoint bundle: "
+                        f"{member.name}"
+                    )
+                source = archive.extractfile(member)
+                if source is None:
+                    raise ValueError(
+                        f"Could not read staged resume checkpoint entry: {member.name}"
+                    )
+                destination = target / member_path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with source, destination.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+        return {
+            "staged_root": normalized_root,
+            "archive_sha256": archive_sha256,
+        }
+
+    @staticmethod
+    def _store_resume_bundle(
+        project_dir: str,
+        artifact_root: str,
+        archive_bytes: bytes,
+    ) -> Path:
+        cache_path = RayCluster._resume_bundle_cache_path(project_dir, artifact_root)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = cache_path.with_suffix(".tmp")
+        temporary_path.write_bytes(archive_bytes)
+        temporary_path.replace(cache_path)
+        return cache_path
+
+
+    @staticmethod
+    def _run_queue(
+        project_dir: str,
+        gpu: int | None,
+        commands: list[str],
+    ) -> list[dict]:
         environment = os.environ.copy()
         environment["CUDA_VISIBLE_DEVICES"] = str(gpu) if gpu is not None else ""
         outcomes = []
@@ -322,7 +454,19 @@ class RayCluster:
                 env=environment,
                 check=False,
             )
-            outcomes.append({"command": command, "returncode": result.returncode})
+            artifact_root = RayCluster._command_option(command, "artifact_root")
+            resume_bundle = (
+                RayCluster._archive_resume_checkpoints(project_dir, artifact_root)
+                if artifact_root
+                else None
+            )
+            outcomes.append(
+                {
+                    "command": command,
+                    "returncode": result.returncode,
+                    "resume_bundle": resume_bundle,
+                }
+            )
         return outcomes
 
 
@@ -337,6 +481,7 @@ class RayCluster:
         config_path: str,
         poll_interval: float = _RUNNER_CONFIG_POLL_INTERVAL_SECONDS,
         cluster_config_path: str | None = None,
+        resume_bundle_cache_dir: str | None = None,
     ) -> list[str]:
         if poll_interval <= 0:
             raise ValueError("Runner config poll interval must be positive")
@@ -495,6 +640,34 @@ class RayCluster:
                         raise RuntimeError(
                             f"Expected one outcome for {host['name']} command {command}"
                         )
+                    resume_bundle = outcomes[0].get("resume_bundle")
+                    if resume_bundle is not None:
+                        artifact_root = RayCluster._command_option(
+                            command,
+                            "artifact_root",
+                        )
+                        if artifact_root is None or resume_bundle_cache_dir is None:
+                            failures.append(
+                                f"{host['name']}: returned resume checkpoint bundle "
+                                "without an artifact root or cache directory"
+                            )
+                        else:
+                            try:
+                                cached_path = RayCluster._store_resume_bundle(
+                                    resume_bundle_cache_dir,
+                                    artifact_root,
+                                    resume_bundle,
+                                )
+                            except (OSError, ValueError) as error:
+                                failures.append(
+                                    f"{host['name']}: failed to cache resume "
+                                    f"checkpoint bundle for {artifact_root}: {error}"
+                                )
+                            else:
+                                print(
+                                    f"[{host['name']}] staged resumable checkpoints "
+                                    f"to head cache {cached_path}"
+                                )
                     if outcomes[0]["returncode"]:
                         failures.append(
                             f"{host['name']}: {command} exited with "
@@ -966,6 +1139,108 @@ class RayCluster:
                 )
             self._ensure_matching_environments(prepared)
 
+            resume_bundle_project_dir = os.getcwd()
+            staged_resume_roots = {}
+            resume_roots = sorted(
+                {
+                    RayCluster._normalize_resume_root(root)
+                    for command in command_queue
+                    if (
+                        root := RayCluster._command_option(
+                            command,
+                            "resume_artifact_root",
+                        )
+                    )
+                }
+            )
+            for resume_root in resume_roots:
+                cache_path = RayCluster._resume_bundle_cache_path(
+                    resume_bundle_project_dir,
+                    resume_root,
+                )
+                if not cache_path.is_file():
+                    archive_bytes = RayCluster._archive_resume_checkpoints(
+                        resume_bundle_project_dir,
+                        resume_root,
+                    )
+                    if archive_bytes is None:
+                        raise FileNotFoundError(
+                            f"No resumable checkpoints found for "
+                            f"resume_artifact_root={resume_root}; expected a prior "
+                            "Ray run or local checkpoint directory."
+                        )
+                    RayCluster._store_resume_bundle(
+                        resume_bundle_project_dir,
+                        resume_root,
+                        archive_bytes,
+                    )
+                archive_bytes = cache_path.read_bytes()
+                archive_sha256 = sha256(archive_bytes).hexdigest()
+                staged_root = (
+                    Path("results")
+                    / "ray_resume_cache"
+                    / "staged"
+                    / cache_path.name.removesuffix(".tar.gz")
+                ).as_posix()
+                staged_resume_roots[resume_root] = staged_root
+
+                stage_task = ray.remote(max_retries=0)(_stage_resume_bundle)
+                archive_ref = ray.put(archive_bytes)
+                stage_refs = [
+                    (
+                        host,
+                        stage_task.options(
+                            num_cpus=1,
+                            scheduling_strategy=node_strategy(host),
+                        ).remote(
+                            host["project_dir"],
+                            staged_root,
+                            archive_ref,
+                            archive_sha256,
+                        ),
+                    )
+                    for host in self.hosts
+                ]
+                for host, stage_ref in stage_refs:
+                    try:
+                        ray.get(stage_ref)
+                    except ray.exceptions.RayError as error:
+                        raise RuntimeError(
+                            f"Failed to stage resume checkpoints on {host['name']} "
+                            f"for {resume_root}: {error}"
+                        ) from error
+                print(
+                    f"Staged resume checkpoints for {resume_root} on "
+                    f"{len(stage_refs)} Ray hosts"
+                )
+
+            if staged_resume_roots:
+                rewritten_commands = []
+                for command in command_queue:
+                    source_root = RayCluster._command_option(
+                        command,
+                        "resume_artifact_root",
+                    )
+                    if source_root is None:
+                        rewritten_commands.append(command)
+                        continue
+                    staged_root = staged_resume_roots[
+                        RayCluster._normalize_resume_root(source_root)
+                    ]
+                    old_option = shlex.quote(
+                        f"--resume_artifact_root={source_root}"
+                    )
+                    new_option = shlex.quote(
+                        f"--resume_artifact_root={staged_root}"
+                    )
+                    if old_option not in command:
+                        raise ValueError(
+                            "Could not rewrite resume_artifact_root in command: "
+                            f"{command}"
+                        )
+                    rewritten_commands.append(command.replace(old_option, new_option, 1))
+                command_queue = deque(rewritten_commands)
+
             run_task = ray.remote(max_retries=0)(_run_queue)
 
             has_commands = bool(command_queue)
@@ -981,6 +1256,7 @@ class RayCluster:
                 node_strategy,
                 self.config_path,
                 cluster_config_path=self.cluster_config_path,
+                resume_bundle_cache_dir=resume_bundle_project_dir,
             )
 
             if self.sync_wandb:
@@ -1060,6 +1336,20 @@ def _prepare_node(project_dir: str, gpus: list[int], sync_wandb: bool) -> dict:
 
 def _run_queue(project_dir: str, gpu: int | None, commands: list[str]) -> list[dict]:
     return RayCluster._run_queue(project_dir, gpu, commands)
+
+
+def _stage_resume_bundle(
+    project_dir: str,
+    staged_root: str,
+    archive_bytes: bytes,
+    archive_sha256: str,
+) -> dict:
+    return RayCluster._stage_resume_bundle(
+        project_dir,
+        staged_root,
+        archive_bytes,
+        archive_sha256,
+    )
 
 
 def _sync_node(project_dir: str, baseline_runs: list[str]) -> list[dict]:

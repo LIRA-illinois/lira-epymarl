@@ -599,6 +599,14 @@ class MAICJaxLearner:
             checkpoint_dir / "optax_state.npz",
             *[np.asarray(jax.device_get(value)) for value in flat_state],
         )
+        flat_target_state, _ = jax.tree_util.tree_flatten(
+            (self.target_params, self.target_batch_stats)
+        )
+        np.savez(
+            checkpoint_dir / "target_state.npz",
+            *[np.asarray(jax.device_get(value)) for value in flat_target_state],
+            last_target_update_t_env=np.asarray(self.last_target_update_t_env),
+        )
 
     def load_models(self, path):
         checkpoint_dir = Path(path)
@@ -617,10 +625,31 @@ class MAICJaxLearner:
                 self.params["mixer"] = torch_qmix_state_to_jax(mixer_state, self.args)
         self.batch_stats = self.mac.batch_stats
 
-        self.target_params = jax.tree_util.tree_map(lambda value: value, self.params)
-        self.target_batch_stats = jax.tree_util.tree_map(
-            lambda value: value, self.batch_stats
-        )
+        target_state_path = checkpoint_dir / "target_state.npz"
+        if target_state_path.exists():
+            target_template = (self.target_params, self.target_batch_stats)
+            flat_template, target_treedef = jax.tree_util.tree_flatten(target_template)
+            with jax.default_device(self.device):
+                with np.load(target_state_path) as saved_state:
+                    flat_target_state = [
+                        jnp.asarray(saved_state[f"arr_{index}"])
+                        for index in range(len(flat_template))
+                    ]
+                    self.target_params, self.target_batch_stats = (
+                        jax.tree_util.tree_unflatten(
+                            target_treedef,
+                            flat_target_state,
+                        )
+                    )
+                    if "last_target_update_t_env" in saved_state:
+                        self.last_target_update_t_env = int(
+                            saved_state["last_target_update_t_env"]
+                        )
+        else:
+            self.target_params = jax.tree_util.tree_map(lambda value: value, self.params)
+            self.target_batch_stats = jax.tree_util.tree_map(
+                lambda value: value, self.batch_stats
+            )
 
         optimizer_path = checkpoint_dir / "optax_state.npz"
         if optimizer_path.exists():

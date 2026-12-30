@@ -169,6 +169,28 @@ per-timestep. Learning, replay, and W&B remain on the head; this distributes
 environment sampling, not learner updates or independent experiment trials.
 
 
+### Resuming per-communication-level policy training
+
+For hierarchical runs using `low_level_policy_strategy: per_comms_level`, set
+`save_model: true` to persist each budget worker's model, optimizer, target
+network, and training timestep under its seed-specific artifact directory. To
+continue a run, set `hierarchical.resume` to `latest` or
+`specific_timestep` (with `hierarchical.resume_timestep`) and set the
+top-level `resume_artifact_root` to the prior scenario artifact root, for
+example `results/hierarchical_artifacts/<prior-run-id>/01`. Grid search adds
+the current seed directory automatically. `t_max` is the new total training
+target, so it must be greater than the selected checkpoint timestep.
+Use a project-relative source path when launching with `c=ray`.
+
+Resume validates the seed, communication budget, task contexts, and policy
+configuration before loading. The replay buffer and random-number-generator
+state start fresh; the learner and optimizer state are restored. With the
+multi-host `c=ray` backend, the controller caches completed checkpoint bundles
+under `results/ray_resume_cache` and stages them through Ray to the worker nodes,
+so those nodes do not need shared filesystems. Keep that controller-side cache
+available when launching a continuation.
+
+
 ### Updating submodues
 
 - To add an environment submodule (in this example, REPO_NAME) to the project, run the following in the project root:

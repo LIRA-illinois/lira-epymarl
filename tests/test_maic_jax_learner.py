@@ -114,6 +114,42 @@ def _scheme_and_batch(args):
     return scheme, batch
 
 
+def test_torch_maic_checkpoint_preserves_target_network_state(tmp_path):
+    args = _args(device="cpu", agent="maic")
+    scheme, _ = _scheme_and_batch(args)
+
+    class Logger:
+        pass
+
+    learner = MAICLearner(
+        MAICMAC(scheme, {"agents": args.n_agents}, args),
+        scheme,
+        Logger(),
+        args,
+    )
+    with th.no_grad():
+        for parameter in learner.target_mac.agent.parameters():
+            parameter.add_(1.0)
+        for parameter in learner.target_mixer.parameters():
+            parameter.add_(1.0)
+    learner.last_target_update_t_env = 123
+    learner.save_models(str(tmp_path))
+
+    restored = MAICLearner(
+        MAICMAC(scheme, {"agents": args.n_agents}, args),
+        scheme,
+        Logger(),
+        args,
+    )
+    restored.load_models(str(tmp_path))
+
+    for name, value in learner.target_mac.agent.state_dict().items():
+        th.testing.assert_close(restored.target_mac.agent.state_dict()[name], value)
+    for name, value in learner.target_mixer.state_dict().items():
+        th.testing.assert_close(restored.target_mixer.state_dict()[name], value)
+    assert restored.last_target_update_t_env == 123
+
+
 @pytest.mark.parametrize("hypernet_layers", [1, 2])
 def test_jax_qmix_matches_torch_qmix(hypernet_layers):
     args = _args(hypernet_layers=hypernet_layers)
@@ -180,6 +216,15 @@ def test_jax_maic_learner_updates_and_round_trips_checkpoint(tmp_path):
     assert "mi_loss" in logger.stats
     assert "entropy_loss" in logger.stats
 
+    learner.target_params = jax.tree_util.tree_map(
+        lambda value: value + 1,
+        learner.target_params,
+    )
+    learner.target_batch_stats = jax.tree_util.tree_map(
+        lambda value: value + 1,
+        learner.target_batch_stats,
+    )
+    learner.last_target_update_t_env = 123
     learner.save_models(tmp_path)
     restored_mac = MAICJaxMAC(scheme, {"agents": args.n_agents}, args)
     restored_learner = MAICJaxLearner(restored_mac, scheme, logger, args)
@@ -193,6 +238,19 @@ def test_jax_maic_learner_updates_and_round_trips_checkpoint(tmp_path):
         np.asarray(restored_learner.params["mixer"]["hyper_w_1"]["dense1"]["kernel"]),
         np.asarray(learner.params["mixer"]["hyper_w_1"]["dense1"]["kernel"]),
     )
+    for expected, actual in zip(
+        jax.tree_util.tree_leaves(learner.target_params),
+        jax.tree_util.tree_leaves(restored_learner.target_params),
+        strict=True,
+    ):
+        np.testing.assert_allclose(np.asarray(actual), np.asarray(expected))
+    for expected, actual in zip(
+        jax.tree_util.tree_leaves(learner.target_batch_stats),
+        jax.tree_util.tree_leaves(restored_learner.target_batch_stats),
+        strict=True,
+    ):
+        np.testing.assert_allclose(np.asarray(actual), np.asarray(expected))
+    assert restored_learner.last_target_update_t_env == 123
     assert (tmp_path / "optax_state.npz").is_file()
 
 
