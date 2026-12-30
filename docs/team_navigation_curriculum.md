@@ -42,7 +42,7 @@ beside the goal column. The red one-cell strip is at the lower hallway entrance
 The separate upper-goal variant moves the `0 -> 1` goals one cell left and
 keeps its curriculum starts one cell before those goals:
 
-`submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml`
+`submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_3_agents.yaml`
 
 Use that path as `env_args.navigation_config` to compare it with the original
 `navigation_two_hallway_merge_3_agents.yaml`.

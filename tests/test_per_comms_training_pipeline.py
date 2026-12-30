@@ -165,9 +165,9 @@ def test_tiny_real_per_comms_pipeline_trains_logs_replays_and_calibrates(
             / "envs"
             / "maps"
             / "team_navigation"
-            / "navigation_two_hallway_merge_3_agents_wide.yaml"
+            / "navigation_two_hallway_merge_3_agents.yaml"
         )
-        map_name = "2h_merge_project_goal_wide"
+        map_name = "2h_merge_project_goal_3_agents"
     config["env_args"].update(
         {
             "key": "team-nav-v0",

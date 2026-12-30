@@ -16,9 +16,9 @@ CONFIG_PATH = (
     / "envs"
     / "maps"
     / "team_navigation"
-    / "navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml"
+    / "navigation_two_hallway_merge_3_agents.yaml"
 )
-MAP_NAME = "3ga_2h_merge_project_goal"
+MAP_NAME = "2h_merge_project_goal_3_agents"
 
 
 @pytest.fixture(scope="module")

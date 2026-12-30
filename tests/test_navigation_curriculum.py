@@ -23,7 +23,7 @@ MAP_CONFIG = (
     / "team_navigation"
     / "navigation_two_hallway_merge_3_agents.yaml"
 )
-MAP_NAME = "3ga_2h_merge_project_goal"
+MAP_NAME = "2h_merge_project_goal_3_agents"
 
 
 def _curriculum_config(enabled=True, initial=1.0, final=1.0):
@@ -124,7 +124,7 @@ def test_training_curriculum_uses_task_distribution_and_evaluation_does_not(
         if hierarchical
         else BasicGymnasiumWrapper(_wrapper_args())
     )
-    near_goal_positions = [(6, 1), (6, 2), (6, 3)]
+    near_goal_positions = [(5, 1), (5, 2), (5, 3)]
 
     try:
         reset_options = {
@@ -183,11 +183,8 @@ def test_policy_selected_transition_gets_its_own_near_goal_spawn():
         env.close()
 
 
-def test_upper_goal_left_variant_has_adjacent_near_goal_starts():
-    config_path = (
-        MAP_CONFIG.parent
-        / "navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml"
-    )
+def test_canonical_map_has_adjacent_near_goal_starts():
+    config_path = MAP_CONFIG
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     upper_task = next(
         task

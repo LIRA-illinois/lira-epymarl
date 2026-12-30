@@ -16,7 +16,7 @@ CONFIG_PATH = (
     / "envs"
     / "maps"
     / "team_navigation"
-    / "navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml"
+    / "navigation_two_hallway_merge_3_agents.yaml"
 )
 
 
@@ -39,7 +39,7 @@ def _runner_args():
             "key": "team-nav-v0",
             "seed": 17,
             "navigation_config": str(CONFIG_PATH),
-            "map_name": "3ga_2h_merge_project_goal",
+            "map_name": "2h_merge_project_goal_3_agents",
             "width": 10,
             "height": 10,
             "n_agents": 3,
@@ -355,19 +355,33 @@ def test_jax_vmap_runner_supports_hierarchical_exp58_team_sizes(n_agents):
     args = _runner_args()
     args.batch_size_run = 1
     args.n_agents = n_agents
+    team_navigation_root = (
+        ROOT
+        / "submodules"
+        / "gym-multigrid"
+        / "gym_multigrid"
+        / "envs"
+        / "maps"
+        / "team_navigation"
+    )
+    config_name, map_name = {
+        3: (
+            "navigation_two_hallway_merge_3_agents.yaml",
+            "2h_merge_project_goal_3_agents",
+        ),
+        5: (
+            "navigation_two_hallway_merge_5_agents.yaml",
+            "2h_merge_project_goal_5_agents",
+        ),
+        7: (
+            "navigation_two_hallway_merge_7_agents.yaml",
+            "2h_merge_project_goal_7_agents_large",
+        ),
+    }[n_agents]
     args.env_args.update(
         {
-            "navigation_config": str(
-                ROOT
-                / "submodules"
-                / "gym-multigrid"
-                / "gym_multigrid"
-                / "envs"
-                / "maps"
-                / "team_navigation"
-                / f"navigation_two_hallway_merge_{n_agents}_agents_wide.yaml"
-            ),
-            "map_name": "2h_merge_project_goal_wide",
+            "navigation_config": str(team_navigation_root / config_name),
+            "map_name": map_name,
             "n_agents": n_agents,
             "n_agents_delay": n_agents,
             "max_episode_steps": 2,

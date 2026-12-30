@@ -12,7 +12,7 @@ from gym_multigrid.envs.team_navigation import TeamNavigationEnv
 
 NUM_AGENTS = 3
 NUM_ACTIONS = 5
-DEFAULT_MAP_NAME = "3ga_2h_merge_project_goal"
+DEFAULT_MAP_NAME = "2h_merge_project_goal_3_agents"
 DEFAULT_CONFIG_PATH = (
     Path(__file__).resolve().parents[2]
     / "submodules"
@@ -21,7 +21,7 @@ DEFAULT_CONFIG_PATH = (
     / "envs"
     / "maps"
     / "team_navigation"
-    / "navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml"
+    / "navigation_two_hallway_merge_3_agents.yaml"
 )
 
 _ACTION_SUPPORT = jnp.asarray(
@@ -172,7 +172,7 @@ def make_target_map(
     episode_limit: int = 30,
     initial_distribution_capacity: int = 128,
 ) -> TargetNavigationMap:
-    """Load fixed-shape JAX data for the Exp55 three-agent map."""
+    """Load fixed-shape JAX data for a team-navigation map."""
     config_path = Path(config_path).resolve()
     with config_path.open() as config_file:
         navigation_config = yaml.safe_load(config_file) or {}

@@ -13,9 +13,9 @@ CONFIG_PATH = (
     / "envs"
     / "maps"
     / "team_navigation"
-    / "navigation_two_hallway_merge_3_agents_upper_goals_left_1.yaml"
+    / "navigation_two_hallway_merge_3_agents.yaml"
 )
-MAP_NAME = "3ga_2h_merge_project_goal"
+MAP_NAME = "2h_merge_project_goal_3_agents"
 REWARD_CONFIG = {"simultaneous_goal_reward_type": "per_step_arrival_group_size"}
 
 
@@ -271,15 +271,15 @@ def test_jax_adapter_supports_exp58_team_sizes(jax_backend, n_agents):
     )
     config_name, map_name = {
         3: (
-            "navigation_two_hallway_merge_3_agents_wide.yaml",
-            "2h_merge_project_goal_wide",
+            "navigation_two_hallway_merge_3_agents.yaml",
+            "2h_merge_project_goal_3_agents",
         ),
         5: (
-            "navigation_two_hallway_merge_5_agents_wide_start.yaml",
-            "2h_merge_project_goal_5_agents_wide_start",
+            "navigation_two_hallway_merge_5_agents.yaml",
+            "2h_merge_project_goal_5_agents",
         ),
         7: (
-            "navigation_two_hallway_merge_7_agents_wide.yaml",
+            "navigation_two_hallway_merge_7_agents.yaml",
             "2h_merge_project_goal_7_agents_large",
         ),
     }[n_agents]
@@ -302,8 +302,11 @@ def test_jax_adapter_supports_exp58_team_sizes(jax_backend, n_agents):
             env.map_data.spec.start_positions.shape[1]
             == env.map_data.spec.near_goal_positions.shape[1]
         )
-        if n_agents == 7:
-            assert env.map_data.spec.start_positions.shape[1] == 792
+        expected_start_count = {5: 252, 7: 3432}.get(n_agents)
+        if expected_start_count is not None:
+            assert (
+                env.map_data.spec.start_positions.shape[1] == expected_start_count
+            )
         assert obs.shape == expected_obs_shape
         assert env.get_env_info()["n_agents"] == n_agents
         assert env.state.shape == (2 * n_agents * goal_count + 3 * n_agents + 1,)
