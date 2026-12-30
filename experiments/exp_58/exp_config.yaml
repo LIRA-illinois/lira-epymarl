@@ -135,16 +135,24 @@ conditional_parameters:
       msg_budget_per_agent:
         values: [[0, 1, 2]]
     5:
+      env_args.max_episode_steps:
+        values: [50]
+      env_args.map_name:
+        values: [2h_merge_project_goal_5_agents_wide_start]
       env_args.navigation_config:
         values:
           [
-            submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_5_agents_wide.yaml,
+            submodules/gym-multigrid/gym_multigrid/envs/maps/team_navigation/navigation_two_hallway_merge_5_agents_wide_start.yaml,
           ]
       env_args.n_agents_delay:
         values: [5]
       msg_budget_per_agent:
         values: [[0, 1, 2, 3, 4]]
     7:
+      env_args.max_episode_steps:
+        values: [50]
+      env_args.map_name:
+        values: [2h_merge_project_goal_7_agents_large]
       env_args.navigation_config:
         values:
           [

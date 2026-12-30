@@ -260,7 +260,7 @@ def test_jax_adapter_rejects_unrepresentable_distribution(jax_backend):
 @pytest.mark.parametrize("n_agents", [3, 5, 7])
 def test_jax_adapter_supports_exp58_team_sizes(jax_backend, n_agents):
     _, _, jax_env_type = jax_backend
-    config_path = (
+    team_navigation_root = (
         ROOT
         / "submodules"
         / "gym-multigrid"
@@ -268,11 +268,25 @@ def test_jax_adapter_supports_exp58_team_sizes(jax_backend, n_agents):
         / "envs"
         / "maps"
         / "team_navigation"
-        / f"navigation_two_hallway_merge_{n_agents}_agents_wide.yaml"
     )
+    config_name, map_name = {
+        3: (
+            "navigation_two_hallway_merge_3_agents_wide.yaml",
+            "2h_merge_project_goal_wide",
+        ),
+        5: (
+            "navigation_two_hallway_merge_5_agents_wide_start.yaml",
+            "2h_merge_project_goal_5_agents_wide_start",
+        ),
+        7: (
+            "navigation_two_hallway_merge_7_agents_wide.yaml",
+            "2h_merge_project_goal_7_agents_large",
+        ),
+    }[n_agents]
+    config_path = team_navigation_root / config_name
     env = jax_env_type(
         config_path=config_path,
-        map_name="2h_merge_project_goal_wide",
+        map_name=map_name,
         n_agents=n_agents,
         n_agents_delay=n_agents,
         team_delay_prob=0.0,
@@ -282,10 +296,17 @@ def test_jax_adapter_supports_exp58_team_sizes(jax_backend, n_agents):
     )
     try:
         obs, _ = env.reset(seed=7, options={"hl_task": (0, 1)})
-        expected_obs_shape = (n_agents, 3 + 2 * n_agents)
+        goal_count = env.map_data.spec.goal_positions.shape[1]
+        expected_obs_shape = (n_agents, 3 + 2 * goal_count)
+        assert (
+            env.map_data.spec.start_positions.shape[1]
+            == env.map_data.spec.near_goal_positions.shape[1]
+        )
+        if n_agents == 7:
+            assert env.map_data.spec.start_positions.shape[1] == 792
         assert obs.shape == expected_obs_shape
         assert env.get_env_info()["n_agents"] == n_agents
-        assert env.state.shape == (2 * n_agents**2 + 3 * n_agents + 1,)
+        assert env.state.shape == (2 * n_agents * goal_count + 3 * n_agents + 1,)
 
         next_obs, _, _, _, _ = env.step([0] * n_agents)
         assert next_obs.shape == expected_obs_shape

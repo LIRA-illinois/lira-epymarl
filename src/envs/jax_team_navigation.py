@@ -274,6 +274,10 @@ def make_target_map(
             max_start_count = max(max_start_count, len(task.init_state_dist.states))
             max_near_goal_count = max(max_near_goal_count, len(near_goal_states))
 
+        max_distribution_count = max(max_start_count, max_near_goal_count)
+        max_start_count = max_distribution_count
+        max_near_goal_count = max_distribution_count
+
         first_transition = task_data[0][0]
         env.reset(
             seed=0,

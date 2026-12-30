@@ -8,6 +8,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import yaml
+from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -71,14 +72,42 @@ def render_navigation_tasks(
     fig, axes = plt.subplots(
         rows,
         columns,
-        figsize=(6 * columns, 3 * rows),
+        figsize=(8 * columns, 4 * rows),
         dpi=dpi,
         squeeze=False,
     )
 
     for ax, (transition, frame, task) in zip(axes.flat, frames):
         ax.imshow(frame, origin="upper", extent=render_extent)
+        start_options = task.get("shared_init_state_options", [])
+        if start_options:
+            ax.scatter(
+                [position[0] for position in start_options],
+                [position[1] for position in start_options],
+                s=85,
+                marker="o",
+                facecolors="none",
+                edgecolors="deepskyblue",
+                linewidths=1.6,
+                zorder=4,
+            )
+        near_goal_states = task.get("near_goal_init_state_dist", {}).get("states", [])
+        for joint_state in near_goal_states:
+            ax.scatter(
+                [position[0] for position in joint_state],
+                [position[1] for position in joint_state],
+                s=150,
+                marker="*",
+                color="magenta",
+                edgecolors="white",
+                linewidths=0.6,
+                zorder=5,
+            )
+
         title = f"Task {transition[0]} -> {transition[1]}"
+        task_id = task.get("id")
+        if task_id:
+            title += f"\n{task_id.replace('_', ' ')}"
         failure_region = task.get("failure_region")
         if failure_region is not None:
             x_min, x_max = failure_region["x"]
@@ -95,11 +124,8 @@ def render_navigation_tasks(
                     linewidth=2,
                 )
             )
-            title += (
-                f" | DANGER {task.get('failure_probability', 0):.0%}"
-                " once/team"
-            )
-        ax.set_title(title)
+            title += f"\nHazard: {task.get('failure_probability', 0):.0%} once/team"
+        ax.set_title(title, fontsize=12)
         ax.axis("off")
 
     for ax in axes.flat[len(frames) :]:
@@ -109,7 +135,39 @@ def render_navigation_tasks(
         "Navigation tasks (hatched red = route hazard)",
         fontsize=18,
     )
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.legend(
+        handles=[
+            Line2D(
+                [],
+                [],
+                marker="o",
+                markerfacecolor="none",
+                markeredgecolor="deepskyblue",
+                linestyle="none",
+                label="full-start support",
+            ),
+            Line2D(
+                [],
+                [],
+                marker="*",
+                color="magenta",
+                markeredgecolor="white",
+                linestyle="none",
+                label="near-goal curriculum state",
+            ),
+            Line2D(
+                [],
+                [],
+                marker="s",
+                color="#e0bf32",
+                linestyle="none",
+                label="goal set",
+            ),
+        ],
+        loc="lower center",
+        ncol=3,
+    )
+    fig.tight_layout(rect=(0, 0.05, 1, 0.96))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, bbox_inches="tight")
     plt.close(fig)
@@ -126,9 +184,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output",
         type=Path,
-        default=REPO_ROOT
-        / "scratch"
-        / "navigation_branching_two_goals.png",
+        default=REPO_ROOT / "scratch" / "navigation_branching_two_goals.png",
     )
     parser.add_argument("--map-name", default="3ga_1r_two_level_small_hall")
     parser.add_argument("--n-agents", type=int, default=None)
