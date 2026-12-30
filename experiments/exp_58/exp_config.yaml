@@ -29,7 +29,7 @@ parameters:
   wandb_save_model:
     values: [True]
   delete_local_models:
-    values: [True]
+    values: [False]
   save_test_replays:
     values: [True]
   wandb_save_test_replays:
