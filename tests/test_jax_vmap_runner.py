@@ -190,6 +190,8 @@ def test_jax_vmap_runner_fused_rollout_matches_stepwise_mac_path(
     monkeypatch,
 ):
     pytest.importorskip("jax")
+    import jax.numpy as jnp
+
     from src.controllers.maic_jax_controller import MAICJaxMAC
     from src.runners import REGISTRY
 
@@ -283,8 +285,24 @@ def test_jax_vmap_runner_fused_rollout_matches_stepwise_mac_path(
             np.asarray(runners[1].mac._rng_key),
         )
 
+        # Force one short and one timeout episode to exercise padded MAC inputs.
+        for runner in runners:
+            fc2 = runner.mac.params["fc2"]
+            runner.mac.params["fc2"] = {
+                "kernel": jnp.zeros_like(fc2["kernel"]),
+                "bias": jnp.asarray([0, 0, 0, 0, 10], dtype=jnp.float32),
+            }
+            dense2 = runner.mac.params["msg_net"]["dense2"]
+            runner.mac.params["msg_net"]["dense2"] = {
+                "kernel": jnp.zeros_like(dense2["kernel"]),
+                "bias": jnp.zeros_like(dense2["bias"]),
+            }
+        runners[1].mac.batch_stats = runners[0].mac.batch_stats
+
         fused_eval = runners[0].run(test_mode=True, reset_options=_reset_options())
         stepwise_eval = runners[1].run(test_mode=True, reset_options=_reset_options())
+        assert runners[0]._episode_lengths == [1, 30]
+        assert runners[1]._episode_lengths == [1, 30]
         for key in fused_eval["batch"].data.transition_data:
             assert th.equal(
                 fused_eval["batch"].data.transition_data[key],
@@ -292,6 +310,26 @@ def test_jax_vmap_runner_fused_rollout_matches_stepwise_mac_path(
             ), key
         assert fused_eval["final_infos"] == stepwise_eval["final_infos"]
         assert fused_eval["log_stats"] == stepwise_eval["log_stats"]
+        for module_name in ("embed_net", "variational_dist_net"):
+            for stat_name in ("running_mean", "running_var"):
+                np.testing.assert_allclose(
+                    np.asarray(
+                        runners[0].mac.batch_stats[module_name][stat_name]
+                    ),
+                    np.asarray(
+                        runners[1].mac.batch_stats[module_name][stat_name]
+                    ),
+                    rtol=1e-6,
+                    atol=1e-7,
+                )
+            assert (
+                int(
+                    runners[0].mac.batch_stats[module_name]["num_batches_tracked"]
+                )
+                == int(
+                    runners[1].mac.batch_stats[module_name]["num_batches_tracked"]
+                )
+            )
         assert runners[0].t_env == runners[1].t_env
 
         recorders = []

@@ -1,0 +1,34 @@
+seed,pg,context_id,status,ours_outcome,search_error,ours_cost,baseline_cost,empirical_goal_probability,empirical_cost,candidate_count,task_greedy_cost,comms_greedy_cost,task_greedy_success,comms_greedy_success,t_env,source_table
+492060,0.0,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.0,0.009318812500000002,0.0,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.1,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.40745000000000003,0.009318812500000002,0.017618368750000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.2,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.418872,0.009318812500000002,0.014652743750000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.3,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.4,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.5,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.6,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.7,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.8,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,0.9,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+492060,1.0,unified,infeasible,N/A (infeasible),,,,,,0,0.422844,0.422844,0.009318812500000002,0.009318812500000002,0,pg_frontier_6_0e62b985ab4775098e7e.table.json
+229037,0.0,unified,certified,available,,0.08423425290899089,0.36718575000000003,0.04999999999999936,0.08423425290899089,10,0.8828165000000002,0.0,0.44484981875000007,0.0,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.1,unified,certified,available,,0.2527027587269756,1.1792665,0.1499999999999998,0.2527027587269756,10,0.8828165000000002,0.6677000000000001,0.44484981875000007,0.39633520625,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.2,unified,certified,available,,0.42117126454495935,1.1792665,0.24999999999999967,0.42117126454495935,10,0.8828165000000002,0.6677000000000001,0.44484981875000007,0.39633520625,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.3,unified,certified,available,,0.5896397703629435,1.1792665,0.34999999999999976,0.5896397703629435,10,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.4,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.5,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.6,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.7,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.8,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,0.9,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+229037,1.0,unified,infeasible,N/A (infeasible),,,,,,0,0.8828165000000002,0.8828165000000002,0.44484981875000007,0.44484981875000007,0,pg_frontier_8_de512c0f18ada7969fec.table.json
+177390,0.0,unified,certified,available,,0.07120750443973296,0.4921874999999999,0.0499999999999998,0.07120750443973296,10,0.4,0.0,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.1,unified,certified,available,,0.21362251331919957,0.4921874999999999,0.1499999999999999,0.21362251331919957,10,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.2,unified,infeasible,N/A (infeasible),,,0.4921874999999999,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.3,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.4,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.5,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.6,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.7,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.8,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,0.9,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json
+177390,1.0,unified,infeasible,N/A (infeasible),,,,,,0,0.4,0.4,0.0,0.0,0,pg_frontier_8_06e5bc773094bbd0d48f.table.json

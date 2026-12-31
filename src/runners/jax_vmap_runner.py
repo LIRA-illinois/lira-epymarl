@@ -161,6 +161,7 @@ class JaxVmapRunner:
                 (batch_size, n_agents, n_actions), dtype=self._jnp.float32
             )
             active = self._jnp.ones((batch_size,), dtype=self._jnp.bool_)
+            input_valid = active
             initial_carry = (
                 states,
                 initial_obs,
@@ -170,6 +171,7 @@ class JaxVmapRunner:
                 batch_stats,
                 previous_actions,
                 active,
+                input_valid,
             )
 
             def step(carry, _):
@@ -182,20 +184,21 @@ class JaxVmapRunner:
                     current_batch_stats,
                     last_actions,
                     active_workers,
+                    input_valid,
                 ) = carry
 
                 active_obs = self._jnp.where(
-                    active_workers[:, None, None],
+                    input_valid[:, None, None],
                     observations,
                     self._jnp.zeros_like(observations),
                 )
                 active_avail = self._jnp.where(
-                    active_workers[:, None, None],
+                    input_valid[:, None, None],
                     avail_actions,
                     self._jnp.ones_like(avail_actions),
                 )
                 active_context = self._jnp.where(
-                    active_workers[:, None],
+                    input_valid[:, None],
                     policy_context,
                     self._jnp.zeros_like(policy_context),
                 )
@@ -235,20 +238,21 @@ class JaxVmapRunner:
                 next_active = active_workers & ~(result.terminated | result.truncated)
                 next_global = navigation.batch_global_state(result.state, spec)
                 next_avail = navigation.batch_available_actions(result.state, spec)
+                # Keep terminal inputs for one final MAC call before zero padding.
                 next_observations = self._jnp.where(
-                    next_active[:, None, None],
+                    active_workers[:, None, None],
                     result.observation,
                     self._jnp.zeros_like(result.observation),
                 )
                 next_avail_for_policy = self._jnp.where(
-                    next_active[:, None, None],
+                    active_workers[:, None, None],
                     next_avail,
                     self._jnp.zeros_like(next_avail),
                 )
                 next_last_actions = self._jnp.where(
                     active_workers[:, None, None],
                     self._jax.nn.one_hot(actions, n_actions, dtype=self._jnp.float32),
-                    last_actions,
+                    self._jnp.zeros_like(last_actions),
                 )
 
                 def mask_active(values):
@@ -283,6 +287,7 @@ class JaxVmapRunner:
                     next_batch_stats,
                     next_last_actions,
                     next_active,
+                    active_workers,
                 )
                 return next_carry, output
 
@@ -301,6 +306,7 @@ class JaxVmapRunner:
                 final_batch_stats,
                 _,
                 final_active,
+                _,
             ) = final_carry
             if record_replay:
                 (

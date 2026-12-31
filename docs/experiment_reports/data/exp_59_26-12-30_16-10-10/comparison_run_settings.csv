@@ -1,0 +1,3 @@
+backend,experiment,time_id,seeds,runner,learner,batch_size_run,per_comms_level_workers,t_max_per_communication_budget,communication_budgets,map,task_sequence,n_agents_delay,final_contexts,final_episodes_per_context
+PyTorch + NumPy,exp_55,exp_55_26-12-18_13-50-25,126807;587157;642993,parallel_shared_memory,maic_learner,40,1,8000000,"0,1,2",2h_merge_project_goal_3_agents,"0->1;0->3;1->2;3->2;2->4",3,61,100
+JAX,exp_59,exp_59_26-12-30_16-10-10,492060;229037;177390,jax_vmap,maic_jax_learner,32,3,8000000,"0,1,2",2h_merge_project_goal_3_agents,"0->1;0->3;1->2;3->2;2->4",3,61,200

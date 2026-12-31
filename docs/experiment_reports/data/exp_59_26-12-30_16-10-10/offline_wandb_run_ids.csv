@@ -1,0 +1,5 @@
+backend,time_id,seed,offline_wandb_run
+JAX,exp_59_26-12-30_16-10-10,492060,bsw2p20n
+JAX,exp_59_26-12-30_16-10-10,229037,vgk6omd8
+JAX,exp_59_26-12-30_16-10-10,177390,cifsapcv
+PyTorch + NumPy,exp_58_26-12-30_16-11-04,239266,1fwstamh
